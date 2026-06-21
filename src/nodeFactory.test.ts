@@ -1,0 +1,90 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { createNode } from './nodeFactory'
+import { useDiagramStore } from './store/diagramStore'
+
+describe('createNode factory', () => {
+  it('creates a rectangle shape node by default', () => {
+    const n = createNode('shape', { x: 100, y: 100 })
+    expect(n).not.toBeNull()
+    expect(n!.type).toBe('shape')
+    expect((n!.data as { shape: string }).shape).toBe('rectangle')
+  })
+
+  it('respects the requested shape kind', () => {
+    const n = createNode('shape', { x: 0, y: 0 }, { shapeKind: 'diamond' })
+    expect((n!.data as { shape: string }).shape).toBe('diamond')
+  })
+
+  it('creates text and sticky nodes', () => {
+    expect(createNode('text', { x: 0, y: 0 })!.type).toBe('text')
+    expect(createNode('sticky', { x: 0, y: 0 })!.type).toBe('sticky')
+  })
+
+  it('returns null for non-creating tools', () => {
+    expect(createNode('select', { x: 0, y: 0 })).toBeNull()
+    expect(createNode('pan', { x: 0, y: 0 })).toBeNull()
+    expect(createNode('connector', { x: 0, y: 0 })).toBeNull()
+  })
+
+  it('creates use case elements with correct types and defaults', () => {
+    const actor = createNode('actor', { x: 0, y: 0 })!
+    expect(actor.type).toBe('actor')
+    expect((actor.data as { label: string }).label).toBe('Actor')
+
+    const uc = createNode('usecase', { x: 0, y: 0 })!
+    expect(uc.type).toBe('usecase')
+    expect((uc.data as { label: string }).label).toBe('Use Case')
+
+    const boundary = createNode('boundary', { x: 0, y: 0 })!
+    expect(boundary.type).toBe('boundary')
+    expect(boundary.zIndex).toBe(-1)
+  })
+
+  it('creates a class node with attribute and method compartments', () => {
+    const cls = createNode('classNode', { x: 0, y: 0 })!
+    expect(cls.type).toBe('classNode')
+    const data = cls.data as {
+      name: string
+      attributes: unknown[]
+      methods: unknown[]
+    }
+    expect(data.name).toBe('ClassName')
+    expect(data.attributes.length).toBeGreaterThan(0)
+    expect(data.methods.length).toBeGreaterThan(0)
+  })
+
+  it('centers shape nodes on the click position', () => {
+    const n = createNode('shape', { x: 200, y: 200 })
+    // 160x90 default shape, centered
+    expect(n!.position).toEqual({ x: 120, y: 155 })
+  })
+})
+
+describe('diagram store node ops', () => {
+  beforeEach(() => useDiagramStore.getState().clear())
+
+  it('adds nodes and updates their data', () => {
+    const n = createNode('sticky', { x: 0, y: 0 })!
+    useDiagramStore.getState().addNode(n)
+    expect(useDiagramStore.getState().nodes).toHaveLength(1)
+
+    useDiagramStore.getState().updateNodeData(n.id, { text: 'Hello' })
+    expect(
+      (useDiagramStore.getState().nodes[0].data as { text: string }).text,
+    ).toBe('Hello')
+  })
+
+  it('removes a node and its connected edges', () => {
+    const a = createNode('shape', { x: 0, y: 0 })!
+    const b = createNode('shape', { x: 50, y: 50 })!
+    const store = useDiagramStore.getState()
+    store.addNode(a)
+    store.addNode(b)
+    store.onConnect({ source: a.id, target: b.id, sourceHandle: null, targetHandle: null })
+    expect(useDiagramStore.getState().edges).toHaveLength(1)
+
+    useDiagramStore.getState().removeNode(a.id)
+    expect(useDiagramStore.getState().nodes).toHaveLength(1)
+    expect(useDiagramStore.getState().edges).toHaveLength(0)
+  })
+})
