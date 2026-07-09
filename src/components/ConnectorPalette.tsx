@@ -30,7 +30,7 @@ export function ConnectorPalette() {
   return (
     <div
       data-testid="connector-palette"
-      className="pointer-events-auto absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-xl border border-surface-border bg-surface/95 p-1.5 shadow-toolbar backdrop-blur"
+      className="pointer-events-auto absolute left-1/2 top-[4.5rem] z-20 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-surface/95 p-1.5 shadow-toolbar backdrop-blur-md"
     >
       {ORDER.map((kind) => {
         const active = connectorKind === kind

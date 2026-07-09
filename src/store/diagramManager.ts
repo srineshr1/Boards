@@ -38,20 +38,27 @@ export const useDiagramManager = create<DiagramManagerState>((set, get) => ({
   ready: false,
 
   init: async () => {
-    const list = await diagramRepo.list()
-    const lastId =
-      typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_ID_KEY) : null
+    try {
+      const list = await diagramRepo.list()
+      const lastId =
+        typeof localStorage !== 'undefined' ? localStorage.getItem(LAST_ID_KEY) : null
 
-    let target = list.find((d) => d.id === lastId) ?? list[0]
+      const target = list.find((d) => d.id === lastId) ?? list[0]
 
-    if (!target) {
-      const id = await get().newDiagram('Untitled Diagram')
+      if (!target) {
+        await get().newDiagram('Untitled Diagram')
+      } else {
+        await get().open(target.id)
+      }
+    } catch (err) {
+      console.error('Failed to load diagrams', err)
+      // Still allow the canvas to be used even if persistence is unavailable.
+      useDiagramStore.getState().setNodes([])
+      useDiagramStore.getState().setEdges([])
+      set({ currentId: null, name: 'Untitled Diagram', list: [] })
+    } finally {
       set({ ready: true })
-      return void id
     }
-
-    await get().open(target.id)
-    set({ ready: true })
   },
 
   refreshList: async () => {

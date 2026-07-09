@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Background,
   BackgroundVariant,
@@ -8,18 +8,39 @@ import {
   useReactFlow,
   type Connection,
   type OnSelectionChangeParams,
+  type XYPosition,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useDiagramStore } from '../store/diagramStore'
-import { useToolStore } from '../store/toolStore'
-import { createNode } from '../nodeFactory'
+import { useToolStore, type ToolId } from '../store/toolStore'
+import {
+  createNode,
+  DEFAULT_SIZES,
+  DRAG_CREATE_TOOLS,
+  normalizeRect,
+} from '../nodeFactory'
 import { nodeTypes } from './nodes'
 import { edgeTypes } from './edges'
 import { ZoomControl } from './ZoomControl'
-import { Toolbar } from './Toolbar'
 import { ConnectorPalette } from './ConnectorPalette'
 import { SelectionPanel } from './SelectionPanel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
+import { EX } from '../lib/roughTheme'
+import { SketchShape, type SketchKind } from './sketch/SketchShape'
+
+const MIN_DRAG_PX = 6
+
+interface DraftCreate {
+  tool: ToolId
+  start: XYPosition
+  current: XYPosition
+}
+
+function previewKind(tool: ToolId, shapeKind: 'rectangle' | 'ellipse' | 'diamond'): SketchKind {
+  if (tool === 'usecase') return 'ellipse'
+  if (tool === 'shape') return shapeKind
+  return 'rectangle'
+}
 
 function CanvasInner() {
   useKeyboardShortcuts()
@@ -37,7 +58,11 @@ function CanvasInner() {
   const connectorKind = useToolStore((s) => s.connectorKind)
   const resetTool = useToolStore((s) => s.resetTool)
 
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, flowToScreenPosition } = useReactFlow()
+  const [draft, setDraft] = useState<DraftCreate | null>(null)
+  const draftRef = useRef<DraftCreate | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  draftRef.current = draft
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -54,13 +79,84 @@ function CanvasInner() {
     [setSelected],
   )
 
-  const onPaneClick = useCallback(
-    (event: React.MouseEvent) => {
+  const finishDraft = useCallback(
+    (d: DraftCreate) => {
+      const rect = normalizeRect(d.start, d.current)
+      const dragged = rect.width >= MIN_DRAG_PX || rect.height >= MIN_DRAG_PX
+      const defaults = DEFAULT_SIZES[d.tool]
+
+      if (dragged) {
+        const width = Math.max(rect.width, 40)
+        const height = Math.max(rect.height, 32)
+        const node = createNode(d.tool, { x: rect.x, y: rect.y }, {
+          shapeKind,
+          width,
+          height,
+          originTopLeft: true,
+        })
+        if (node) {
+          addNode(node)
+          resetTool()
+        }
+      } else {
+        // Click without drag → default-sized node centered on start point
+        const node = createNode(d.tool, d.start, {
+          shapeKind,
+          width: defaults?.w,
+          height: defaults?.h,
+        })
+        if (node) {
+          addNode(node)
+          resetTool()
+        }
+      }
+    },
+    [addNode, resetTool, shapeKind],
+  )
+
+  // Window listeners while rubber-banding so drag works outside the pane.
+  useEffect(() => {
+    if (!draft) return
+
+    const onMove = (e: PointerEvent) => {
+      const current = screenToFlowPosition({ x: e.clientX, y: e.clientY })
+      setDraft((prev) => (prev ? { ...prev, current } : null))
+    }
+
+    const onUp = () => {
+      const d = draftRef.current
+      setDraft(null)
+      if (d) finishDraft(d)
+    }
+
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+  }, [draft, screenToFlowPosition, finishDraft])
+
+  const onPanePointerDown = useCallback(
+    (event: React.PointerEvent) => {
+      if (event.button !== 0) return
       if (activeTool === 'select' || activeTool === 'pan' || activeTool === 'connector') {
         return
       }
-      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      const node = createNode(activeTool, position, { shapeKind })
+
+      // Text / actor: still click-to-place on pointer up via short draft or immediate place
+      const start = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+
+      if (DRAG_CREATE_TOOLS.has(activeTool)) {
+        event.preventDefault()
+        setDraft({ tool: activeTool, start, current: start })
+        return
+      }
+
+      // Non-drag tools (text, actor, image…): place immediately on pointer down
+      const node = createNode(activeTool, start, { shapeKind })
       if (node) {
         addNode(node)
         resetTool()
@@ -72,11 +168,31 @@ function CanvasInner() {
   const isCreating =
     activeTool !== 'select' && activeTool !== 'pan' && activeTool !== 'connector'
 
+  // Rubber band in container-local coords (flow → screen → offset by canvas origin)
+  let previewScreen: { left: number; top: number; width: number; height: number } | null =
+    null
+  if (draft && containerRef.current) {
+    const bounds = containerRef.current.getBoundingClientRect()
+    const a = flowToScreenPosition(draft.start)
+    const b = flowToScreenPosition(draft.current)
+    const ax = a.x - bounds.left
+    const ay = a.y - bounds.top
+    const bx = b.x - bounds.left
+    const by = b.y - bounds.top
+    previewScreen = {
+      left: Math.min(ax, bx),
+      top: Math.min(ay, by),
+      width: Math.max(Math.abs(bx - ax), 2),
+      height: Math.max(Math.abs(by - ay), 2),
+    }
+  }
+
   return (
     <div
+      ref={containerRef}
       className="relative h-full w-full"
       data-testid="canvas"
-      style={{ cursor: isCreating ? 'crosshair' : undefined }}
+      style={{ cursor: isCreating || draft ? 'crosshair' : undefined }}
     >
       <ReactFlow
         nodes={nodes}
@@ -87,38 +203,65 @@ function CanvasInner() {
         onEdgesChange={onEdgesChange}
         onConnect={handleConnect}
         onSelectionChange={onSelectionChange}
-        onPaneClick={onPaneClick}
+        onPaneClick={() => {
+          /* creation handled by pointer-down/up drag */
+        }}
+        onPointerDownCapture={(e) => {
+          // Only start create when the event hits the empty pane (not a node/handle)
+          const target = e.target as HTMLElement
+          if (!target.classList.contains('react-flow__pane')) return
+          onPanePointerDown(e)
+        }}
         onNodeDragStart={() => commit()}
         deleteKeyCode={null}
         connectionMode={ConnectionMode.Loose}
-        nodesDraggable={activeTool === 'select'}
-        panOnDrag={activeTool === 'pan' ? true : [1, 2]}
-        selectionOnDrag={activeTool === 'select'}
+        nodesDraggable={activeTool === 'select' && !draft}
+        panOnDrag={activeTool === 'pan' ? true : draft ? false : [1, 2]}
+        selectionOnDrag={activeTool === 'select' && !draft}
         minZoom={0.1}
         maxZoom={4}
         proOptions={{ hideAttribution: true }}
         fitView
         className="bg-canvas"
+        colorMode="dark"
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={22}
-          size={1.5}
-          color="#2a2a35"
+          gap={24}
+          size={1}
+          color="#1c1c1c"
+          style={{ backgroundColor: EX.canvas }}
         />
       </ReactFlow>
+
+      {previewScreen && draft && (
+        <div
+          data-testid="create-preview"
+          className="pointer-events-none absolute z-30"
+          style={{
+            left: previewScreen.left,
+            top: previewScreen.top,
+            width: previewScreen.width,
+            height: previewScreen.height,
+          }}
+        >
+          <SketchShape
+            kind={previewKind(draft.tool, shapeKind)}
+            width={previewScreen.width}
+            height={previewScreen.height}
+            stroke={EX.brand}
+            strokeWidth={1.5}
+          />
+        </div>
+      )}
+
       <ZoomControl />
       <ConnectorPalette />
       <SelectionPanel />
-      <Toolbar />
     </div>
   )
 }
 
-/**
- * Infinite, pannable, zoomable canvas backed by React Flow.
- * Wrapped in ReactFlowProvider so descendant controls can use RF hooks.
- */
 export function Canvas() {
   return (
     <ReactFlowProvider>

@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Virgil';
+  src: url('/fonts/Virgil.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 }
@@ -34,11 +42,51 @@ body {
   background: transparent;
 }
 
-@layer components {
-  .gradient-title {
-    background: linear-gradient(90deg, #60a5fa 0%, #a855f7 50%, #ec4899 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
+/* React Flow — kill default chrome so rough strokes read clean */
+.react-flow__node {
+  font-family: theme('fontFamily.hand');
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.react-flow__node.selected,
+.react-flow__node:focus,
+.react-flow__node:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.react-flow__edge-path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 2;
+}
+
+.react-flow__selection {
+  background: rgba(105, 101, 219, 0.08) !important;
+  border: 1px solid rgba(105, 101, 219, 0.45) !important;
+}
+
+.react-flow__nodesselection-rect {
+  background: rgba(105, 101, 219, 0.06) !important;
+  border: 1px dashed rgba(105, 101, 219, 0.55) !important;
+}
+
+.react-flow__handle {
+  transition: opacity 0.12s ease;
+}
+
+.react-flow__connection-path {
+  stroke: #e8e8e8 !important;
+  stroke-width: 1.5 !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
 }

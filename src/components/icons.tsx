@@ -137,3 +137,11 @@ export const RedoIcon = (p: IconProps) => (
     <path d="M20 12H9a5 5 0 00-5 5v1" />
   </svg>
 )
+
+export const SparklesIcon = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 3l1.2 3.6L17 8l-3.8 1.4L12 13l-1.2-3.6L7 8l3.8-1.4L12 3z" />
+    <path d="M18 14l0.7 2.1L21 17l-2.3 0.9L18 20l-0.7-2.1L15 17l2.3-0.9L18 14z" />
+    <path d="M6 15l0.6 1.8L9 17.5l-2.4 0.7L6 20l-0.6-1.8L3 17.5l2.4-0.7L6 15z" />
+  </svg>
+)

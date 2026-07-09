@@ -51,6 +51,11 @@ export interface DiagramState {
   setSelected: (id: string | null) => void
   setNodes: (nodes: AppNode[]) => void
   setEdges: (edges: AppEdge[]) => void
+  /**
+   * Replace the full diagram in one undo step (keeps history).
+   * Unlike setNodes/clear, does not wipe the undo stack.
+   */
+  replaceDiagram: (nodes: AppNode[], edges: AppEdge[]) => void
   clear: () => void
 }
 
@@ -187,5 +192,11 @@ export const useDiagramStore = create<DiagramState>((set, get) => ({
   setSelected: (id) => set({ selectedId: id }),
   setNodes: (nodes) => set({ nodes, past: [], future: [] }),
   setEdges: (edges) => set({ edges }),
+
+  replaceDiagram: (nodes, edges) => {
+    get().commit()
+    set({ nodes, edges, selectedId: null })
+  },
+
   clear: () => set({ nodes: [], edges: [], selectedId: null, past: [], future: [] }),
 }))

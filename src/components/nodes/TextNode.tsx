@@ -12,11 +12,11 @@ function TextNodeComponent({ id, data, selected }: NodeProps) {
   return (
     <div
       className={[
-        'group relative min-w-[80px] rounded-md px-2 py-1',
-        selected ? 'ring-1 ring-accent-violet/60' : '',
+        'group relative min-w-[80px] rounded px-2 py-1',
+        selected ? 'ring-1 ring-brand/70' : '',
       ].join(' ')}
     >
-      <div className="text-base font-medium text-ink">
+      <div className="font-hand text-base leading-snug text-ink">
         <InlineEdit
           value={d.text}
           onChange={(text) => updateNodeData(id, { text })}

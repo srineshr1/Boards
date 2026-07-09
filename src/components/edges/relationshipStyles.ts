@@ -1,42 +1,38 @@
 import type { RelationshipKind } from '../../types'
+import { EX } from '../../lib/roughTheme'
 
 export type MarkerShape =
-  | 'arrow' // open V arrowhead
-  | 'triangle' // hollow triangle (generalization/inheritance)
-  | 'diamond-hollow' // aggregation
-  | 'diamond-filled' // composition
+  | 'arrow'
+  | 'triangle'
+  | 'diamond-hollow'
+  | 'diamond-filled'
 
 export interface RelationshipStyle {
   dashed: boolean
   markerStart?: MarkerShape
   markerEnd?: MarkerShape
   stereotype?: string
-  /** Default line color when the edge has no explicit color. */
   defaultColor: string
 }
 
-/**
- * UML relationship rendering rules. Centralised so both freeform connectors
- * and UML diagram edges share consistent notation.
- */
 export const RELATIONSHIP_STYLES: Record<RelationshipKind, RelationshipStyle> = {
-  association: { dashed: false, markerEnd: 'arrow', defaultColor: '#9a9aab' },
-  dependency: { dashed: true, markerEnd: 'arrow', defaultColor: '#9a9aab' },
+  association: { dashed: false, markerEnd: 'arrow', defaultColor: EX.stroke },
+  dependency: { dashed: true, markerEnd: 'arrow', defaultColor: EX.stroke },
   include: {
     dashed: true,
     markerEnd: 'arrow',
     stereotype: '«include»',
-    defaultColor: '#3b82f6',
+    defaultColor: EX.stroke,
   },
   extend: {
     dashed: true,
     markerEnd: 'arrow',
     stereotype: '«extend»',
-    defaultColor: '#f97316',
+    defaultColor: EX.stroke,
   },
-  generalization: { dashed: false, markerEnd: 'triangle', defaultColor: '#a855f7' },
-  aggregation: { dashed: false, markerStart: 'diamond-hollow', defaultColor: '#22c55e' },
-  composition: { dashed: false, markerStart: 'diamond-filled', defaultColor: '#ec4899' },
+  generalization: { dashed: false, markerEnd: 'triangle', defaultColor: EX.stroke },
+  aggregation: { dashed: false, markerStart: 'diamond-hollow', defaultColor: EX.stroke },
+  composition: { dashed: false, markerStart: 'diamond-filled', defaultColor: EX.stroke },
 }
 
 export const RELATIONSHIP_LABELS: Record<RelationshipKind, string> = {

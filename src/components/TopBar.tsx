@@ -9,11 +9,10 @@ interface TopBarProps {
 }
 
 /**
- * Top application bar: editable diagram title with a star, a Share button,
- * and a user avatar — mirroring the ClickUp whiteboard header.
+ * Excalidraw-style floating chrome: menu top-left, title + actions top-right.
+ * No full-width bar — canvas is edge-to-edge.
  */
 export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopBarProps) {
-  const [starred, setStarred] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(title)
 
@@ -25,29 +24,28 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
   }
 
   return (
-    <header
-      data-testid="top-bar"
-      className="flex h-12 shrink-0 items-center justify-between border-b border-surface-border bg-surface px-3"
-    >
-      <div className="flex items-center gap-2">
+    <header data-testid="top-bar" className="pointer-events-none absolute inset-x-0 top-0 z-30">
+      {/* Top-left menu */}
+      <div className="pointer-events-auto absolute left-3 top-3">
         {onOpenDiagrams && (
           <button
             aria-label="My diagrams"
             title="My diagrams"
             onClick={onOpenDiagrams}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-dim hover:bg-surface-raised hover:text-ink"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-surface/95 text-ink-dim shadow-toolbar backdrop-blur-md hover:bg-surface-raised hover:text-ink"
           >
-            <FilesIcon width={17} height={17} />
+            <FilesIcon width={18} height={18} />
           </button>
         )}
-        <div className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-accent-blue via-accent-violet to-accent-pink text-[11px] font-bold text-white">
-          B
-        </div>
+      </div>
+
+      {/* Top-right actions */}
+      <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-2">
         {editing ? (
           <input
             autoFocus
             aria-label="Diagram title"
-            className="rounded bg-surface-raised px-2 py-1 text-sm font-semibold text-ink outline-none ring-1 ring-accent-violet"
+            className="rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-sm text-ink outline-none ring-1 ring-brand/50 backdrop-blur-md"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
@@ -61,35 +59,23 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
           />
         ) : (
           <button
-            className="rounded px-1.5 py-1 text-sm font-semibold text-ink hover:bg-surface-raised"
+            className="max-w-[12rem] truncate rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-sm text-ink-dim shadow-toolbar backdrop-blur-md hover:text-ink"
             onClick={() => {
               setDraft(title)
               setEditing(true)
             }}
+            title="Rename diagram"
           >
             {title}
           </button>
         )}
-        <button
-          aria-label={starred ? 'Unstar' : 'Star'}
-          aria-pressed={starred}
-          className="text-lg leading-none transition-colors"
-          onClick={() => setStarred((s) => !s)}
-          style={{ color: starred ? '#eab308' : '#62626f' }}
-        >
-          {starred ? '★' : '☆'}
-        </button>
-      </div>
-
-      <div className="flex items-center gap-2">
         {rightSlot}
-        <button className="flex items-center gap-1.5 rounded-md bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink-dim ring-1 ring-surface-border hover:text-ink">
-          <span aria-hidden>👥</span>
+        <button
+          type="button"
+          className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white shadow-toolbar hover:bg-brand-hover"
+        >
           Share
         </button>
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-accent-orange to-accent-pink text-xs font-bold text-white">
-          R
-        </div>
       </div>
     </header>
   )

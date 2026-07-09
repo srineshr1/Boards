@@ -44,7 +44,7 @@ export function SelectionPanel() {
   return (
     <aside
       data-testid="selection-panel"
-      className="absolute right-3 top-3 z-20 w-60 rounded-xl border border-surface-border bg-surface/95 p-3 text-sm shadow-toolbar backdrop-blur"
+      className="absolute right-3 top-16 z-20 w-60 rounded-xl border border-white/10 bg-surface/95 p-3 text-sm shadow-toolbar backdrop-blur-md"
     >
       {selNode && (
         <div className="space-y-3">

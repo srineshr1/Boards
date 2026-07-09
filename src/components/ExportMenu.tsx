@@ -58,7 +58,7 @@ export function ExportMenu() {
         aria-label="Export"
         title="Export & import"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-1.5 rounded-md bg-surface-raised px-2.5 py-1.5 text-xs font-medium text-ink-dim ring-1 ring-surface-border hover:text-ink"
+        className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-xs font-medium text-ink-dim shadow-toolbar backdrop-blur-md hover:text-ink"
       >
         <ExportIcon width={15} height={15} />
         Export
@@ -69,7 +69,7 @@ export function ExportMenu() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden />
           <div
             data-testid="export-menu"
-            className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-surface-border bg-surface p-1.5 shadow-toolbar"
+            className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-white/10 bg-surface p-1.5 shadow-toolbar"
           >
             <p className="px-2 py-1 text-[10px] uppercase tracking-wide text-ink-faint">
               Export as
@@ -79,17 +79,17 @@ export function ExportMenu() {
                 key={it.label}
                 disabled={!!busy}
                 onClick={() => run(it.label, it.action)}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm text-ink-dim hover:bg-surface-raised hover:text-ink disabled:opacity-50"
+                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-50"
               >
                 {it.label}
                 {busy === it.label && <span className="text-[10px]">…</span>}
               </button>
             ))}
-            <div className="my-1 h-px bg-surface-border" />
+            <div className="my-1 h-px bg-white/10" />
             <button
               disabled={!!busy}
               onClick={() => fileRef.current?.click()}
-              className="w-full rounded-lg px-2 py-1.5 text-left text-sm text-ink-dim hover:bg-surface-raised hover:text-ink disabled:opacity-50"
+              className="w-full rounded-lg px-2 py-1.5 text-left text-sm text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-50"
             >
               Import JSON…
             </button>

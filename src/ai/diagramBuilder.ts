@@ -1,0 +1,216 @@
+import type { AppEdge, AppNode, ClassMember, Visibility } from '../types'
+import { nextId } from '../store/diagramStore'
+import { RELATIONSHIP_STYLES } from '../components/edges/relationshipStyles'
+import type {
+  CreateDiagramArgs,
+  DiagramEdgeSpec,
+  DiagramMemberSpec,
+  DiagramNodeSpec,
+} from './types'
+
+const SHAPE_COLORS: Record<string, string> = {
+  rectangle: '#a855f7',
+  ellipse: '#3b82f6',
+  diamond: '#f97316',
+}
+
+const DEFAULTS: Record<
+  string,
+  { width: number; height?: number; color?: string }
+> = {
+  shape: { width: 160, height: 90 },
+  sticky: { width: 170, height: 170, color: '#eab308' },
+  actor: { width: 70, height: 110 },
+  usecase: { width: 160, height: 90, color: '#a855f7' },
+  boundary: { width: 360, height: 280 },
+  classNode: { width: 200, color: '#22c55e' },
+}
+
+const VIS: Visibility[] = ['+', '-', '#', '~']
+
+function normalizeVisibility(v?: string): Visibility {
+  if (v && (VIS as string[]).includes(v)) return v as Visibility
+  return '+'
+}
+
+function toMembers(list: DiagramMemberSpec[] | undefined, fallback: ClassMember[]): ClassMember[] {
+  if (!list || list.length === 0) return fallback
+  return list.map((m) => ({
+    id: nextId('m'),
+    visibility: normalizeVisibility(m.visibility),
+    text: m.text || '',
+  }))
+}
+
+/** Assign grid positions for nodes missing x/y. */
+export function applyAutoLayout(nodes: DiagramNodeSpec[]): DiagramNodeSpec[] {
+  const missing = nodes.filter((n) => n.x == null || n.y == null)
+  if (missing.length === 0) return nodes
+
+  const cols = Math.max(1, Math.ceil(Math.sqrt(nodes.length)))
+  const gapX = 240
+  const gapY = 200
+  let idx = 0
+
+  return nodes.map((n) => {
+    if (n.x != null && n.y != null) return n
+    const col = idx % cols
+    const row = Math.floor(idx / cols)
+    idx++
+    return { ...n, x: 80 + col * gapX, y: 80 + row * gapY }
+  })
+}
+
+export function buildNode(spec: DiagramNodeSpec): AppNode {
+  const id = spec.id
+  const x = spec.x ?? 100
+  const y = spec.y ?? 100
+  const defaults = DEFAULTS[spec.kind] ?? { width: 160, height: 90 }
+
+  switch (spec.kind) {
+    case 'classNode':
+      return {
+        id,
+        type: 'classNode',
+        position: { x, y },
+        data: {
+          name: spec.name || spec.label || 'Class',
+          stereotype: spec.stereotype,
+          attributes: toMembers(spec.attributes, [
+            { id: nextId('m'), visibility: '+', text: 'field: Type' },
+          ]),
+          methods: toMembers(spec.methods, [
+            { id: nextId('m'), visibility: '+', text: 'method(): void' },
+          ]),
+          color: spec.color ?? defaults.color ?? '#22c55e',
+        },
+        width: spec.width ?? defaults.width,
+      }
+    case 'actor':
+      return {
+        id,
+        type: 'actor',
+        position: { x, y },
+        data: { label: spec.label || spec.name || 'Actor' },
+        width: spec.width ?? defaults.width,
+        height: spec.height ?? defaults.height,
+      }
+    case 'usecase':
+      return {
+        id,
+        type: 'usecase',
+        position: { x, y },
+        data: {
+          label: spec.label || spec.name || 'Use Case',
+          color: spec.color ?? defaults.color ?? '#a855f7',
+        },
+        width: spec.width ?? defaults.width,
+        height: spec.height ?? defaults.height,
+      }
+    case 'boundary':
+      return {
+        id,
+        type: 'boundary',
+        position: { x, y },
+        data: { label: spec.label || spec.name || 'System' },
+        width: spec.width ?? defaults.width,
+        height: spec.height ?? defaults.height,
+        zIndex: -1,
+      }
+    case 'shape': {
+      const shape = spec.shape ?? 'rectangle'
+      return {
+        id,
+        type: 'shape',
+        position: { x, y },
+        data: {
+          label: spec.label || '',
+          shape,
+          color: spec.color ?? SHAPE_COLORS[shape] ?? '#a855f7',
+        },
+        width: spec.width ?? defaults.width,
+        height: spec.height ?? defaults.height,
+      }
+    }
+    case 'sticky':
+      return {
+        id,
+        type: 'sticky',
+        position: { x, y },
+        data: {
+          text: spec.text || spec.label || '',
+          color: spec.color ?? defaults.color ?? '#eab308',
+        },
+        width: spec.width ?? defaults.width,
+        height: spec.height ?? defaults.height,
+      }
+    case 'text':
+      return {
+        id,
+        type: 'text',
+        position: { x, y },
+        data: { text: spec.text || spec.label || '' },
+      }
+    default: {
+      const _exhaustive: never = spec.kind
+      throw new Error(`Unknown node kind: ${_exhaustive}`)
+    }
+  }
+}
+
+export function buildEdge(spec: DiagramEdgeSpec): AppEdge {
+  const relationship = spec.relationship
+  const style = RELATIONSHIP_STYLES[relationship]
+  if (!style) {
+    throw new Error(`Unknown relationship: ${relationship}`)
+  }
+  return {
+    id: nextId('e'),
+    source: spec.source,
+    target: spec.target,
+    type: 'relationship',
+    data: {
+      relationship,
+      color: style.defaultColor,
+      label: spec.label,
+      sourceMultiplicity: spec.sourceMultiplicity,
+      targetMultiplicity: spec.targetMultiplicity,
+    },
+  }
+}
+
+export function buildDiagram(args: CreateDiagramArgs): {
+  nodes: AppNode[]
+  edges: AppEdge[]
+} {
+  if (!Array.isArray(args.nodes)) {
+    throw new Error('create_diagram requires a nodes array')
+  }
+
+  const laidOut = applyAutoLayout(args.nodes)
+  const ids = new Set<string>()
+  for (const n of laidOut) {
+    if (!n.id || typeof n.id !== 'string') {
+      throw new Error('Each node must have a string id')
+    }
+    if (ids.has(n.id)) {
+      throw new Error(`Duplicate node id: ${n.id}`)
+    }
+    ids.add(n.id)
+    if (!n.kind) throw new Error(`Node ${n.id} is missing kind`)
+  }
+
+  const nodes = laidOut.map(buildNode)
+  const edges: AppEdge[] = []
+  for (const e of args.edges ?? []) {
+    if (!ids.has(e.source)) {
+      throw new Error(`Edge source "${e.source}" not found in nodes`)
+    }
+    if (!ids.has(e.target)) {
+      throw new Error(`Edge target "${e.target}" not found in nodes`)
+    }
+    edges.push(buildEdge(e))
+  }
+
+  return { nodes, edges }
+}

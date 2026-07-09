@@ -20,7 +20,11 @@ describe('App shell', () => {
     expect(zoom).toBeInTheDocument()
     expect(screen.getByLabelText('Zoom in')).toBeInTheDocument()
     expect(screen.getByLabelText('Zoom out')).toBeInTheDocument()
-    expect(screen.getByLabelText('Fit view')).toBeInTheDocument()
     expect(zoom.textContent).toMatch(/%/)
+  })
+
+  it('renders the floating toolbar', () => {
+    render(<App />)
+    expect(screen.getByTestId('toolbar')).toBeInTheDocument()
   })
 })

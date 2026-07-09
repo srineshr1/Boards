@@ -1,39 +1,50 @@
 import type { Node, Edge } from '@xyflow/react'
 
+// ---- Text style -----------------------------------------------------------
+
+export type TextAlign = 'left' | 'center' | 'right'
+export type VerticalAlign = 'top' | 'middle' | 'bottom'
+
+export interface TextStyle {
+  textAlign: TextAlign
+  verticalAlign: VerticalAlign
+  fontSize: number
+}
+
 // ---- Node kinds -----------------------------------------------------------
 
 export type ShapeKind = 'rectangle' | 'ellipse' | 'diamond'
 
-export interface ShapeNodeData {
+export interface ShapeNodeData extends TextStyle {
   label: string
   shape: ShapeKind
-  color: string // accent color key or hex
+  color: string
   [key: string]: unknown
 }
 
-export interface TextNodeData {
+export interface TextNodeData extends TextStyle {
   text: string
   [key: string]: unknown
 }
 
-export interface StickyNodeData {
+export interface StickyNodeData extends TextStyle {
   text: string
   color: string
   [key: string]: unknown
 }
 
-export interface ActorNodeData {
+export interface ActorNodeData extends TextStyle {
   label: string
   [key: string]: unknown
 }
 
-export interface UseCaseNodeData {
+export interface UseCaseNodeData extends TextStyle {
   label: string
   color: string
   [key: string]: unknown
 }
 
-export interface BoundaryNodeData {
+export interface BoundaryNodeData extends TextStyle {
   label: string
   [key: string]: unknown
 }
@@ -46,7 +57,7 @@ export interface ClassMember {
   text: string
 }
 
-export interface ClassNodeData {
+export interface ClassNodeData extends TextStyle {
   name: string
   stereotype?: string
   attributes: ClassMember[]

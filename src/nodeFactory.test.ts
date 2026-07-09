@@ -58,6 +58,35 @@ describe('createNode factory', () => {
     // 160x90 default shape, centered
     expect(n!.position).toEqual({ x: 120, y: 155 })
   })
+
+  it('places drag-created shapes at top-left with explicit size', () => {
+    const n = createNode(
+      'shape',
+      { x: 50, y: 80 },
+      { width: 220, height: 120, originTopLeft: true },
+    )!
+    expect(n.position).toEqual({ x: 50, y: 80 })
+    expect(n.width).toBe(220)
+    expect(n.height).toBe(120)
+  })
+})
+
+describe('normalizeRect', () => {
+  it('normalizes drag in any direction', async () => {
+    const { normalizeRect } = await import('./nodeFactory')
+    expect(normalizeRect({ x: 10, y: 20 }, { x: 40, y: 50 })).toEqual({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 30,
+    })
+    expect(normalizeRect({ x: 40, y: 50 }, { x: 10, y: 20 })).toEqual({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 30,
+    })
+  })
 })
 
 describe('diagram store node ops', () => {

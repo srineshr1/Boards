@@ -2,15 +2,18 @@ import { memo } from 'react'
 import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { useDiagramStore, nextId } from '../../store/diagramStore'
 import type { ClassMember, ClassNodeData, Visibility } from '../../types'
+import { EX } from '../../lib/roughTheme'
+import { SketchShape } from '../sketch/SketchShape'
 import { NodeHandles } from './NodeHandles'
 import { InlineEdit } from './InlineEdit'
+import { useNodeSize } from './useNodeSize'
 
 const VIS_CYCLE: Visibility[] = ['+', '-', '#', '~']
 const VIS_COLOR: Record<Visibility, string> = {
-  '+': '#22c55e',
-  '-': '#ec4899',
-  '#': '#eab308',
-  '~': '#3b82f6',
+  '+': '#86efac',
+  '-': '#f9a8d4',
+  '#': '#fde047',
+  '~': '#93c5fd',
 }
 
 function nextVisibility(v: Visibility): Visibility {
@@ -39,7 +42,7 @@ function MemberRow({
       >
         {member.visibility}
       </button>
-      <div className="flex-1 font-mono text-ink">
+      <div className="flex-1 font-hand text-[13px] text-ink">
         <InlineEdit
           value={member.text}
           onChange={onChange}
@@ -51,7 +54,7 @@ function MemberRow({
         type="button"
         title="Remove"
         onClick={onRemove}
-        className="nodrag shrink-0 text-ink-faint opacity-0 transition-opacity hover:text-accent-pink group-hover/row:opacity-100"
+        className="nodrag shrink-0 text-ink-faint opacity-0 transition-opacity hover:text-ink group-hover/row:opacity-100"
       >
         ×
       </button>
@@ -62,7 +65,8 @@ function MemberRow({
 function ClassNodeComponent({ id, data, selected }: NodeProps) {
   const d = data as ClassNodeData
   const updateNodeData = useDiagramStore((s) => s.updateNodeData)
-  const color = d.color || '#22c55e'
+  const color = d.color || EX.stroke
+  const { width, height } = useNodeSize(id, 200, 150)
 
   const setMembers = (key: 'attributes' | 'methods', members: ClassMember[]) =>
     updateNodeData(id, { [key]: members })
@@ -93,7 +97,7 @@ function ClassNodeComponent({ id, data, selected }: NodeProps) {
   }
 
   const Compartment = ({ kind }: { kind: 'attributes' | 'methods' }) => (
-    <div className="border-t border-surface-border py-1">
+    <div className="border-t border-white/15 py-1">
       {d[kind].map((m) => (
         <MemberRow
           key={m.id}
@@ -121,24 +125,24 @@ function ClassNodeComponent({ id, data, selected }: NodeProps) {
         isVisible={selected}
         minWidth={160}
         minHeight={90}
-        lineClassName="!border-accent-violet"
-        handleClassName="!h-2.5 !w-2.5 !rounded-sm !border-accent-violet !bg-canvas"
+        lineClassName="!border-brand"
+        handleClassName="!h-2 !w-2 !rounded-sm !border-brand !bg-canvas"
       />
-      <div
-        className="overflow-hidden rounded-lg bg-surface text-ink"
-        style={{
-          border: `1.5px solid ${color}`,
-          boxShadow: selected ? `0 0 16px ${color}55` : '0 8px 24px rgba(0,0,0,0.45)',
-        }}
-      >
-        <div
-          className="px-2 py-1.5 text-center"
-          style={{ background: `${color}1f` }}
-        >
+      <div className="pointer-events-none absolute inset-0">
+        <SketchShape
+          kind="rectangle"
+          width={width}
+          height={height}
+          stroke={color}
+          strokeWidth={selected ? 2 : 1.5}
+        />
+      </div>
+      <div className="relative z-[1] overflow-hidden text-ink">
+        <div className="px-2 py-1.5 text-center">
           {d.stereotype && (
-            <div className="text-[10px] italic text-ink-dim">«{d.stereotype}»</div>
+            <div className="font-hand text-[11px] italic text-ink-dim">«{d.stereotype}»</div>
           )}
-          <div className="text-sm font-bold">
+          <div className="font-hand text-[15px] font-medium">
             <InlineEdit
               value={d.name}
               onChange={(name) => updateNodeData(id, { name })}
