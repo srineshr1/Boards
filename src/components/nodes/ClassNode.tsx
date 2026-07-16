@@ -3,6 +3,7 @@ import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { useDiagramStore, nextId } from '../../store/diagramStore'
 import type { ClassMember, ClassNodeData, Visibility } from '../../types'
 import { EX } from '../../lib/roughTheme'
+import { resolveTextStyle } from '../../lib/textStyle'
 import { SketchShape } from '../sketch/SketchShape'
 import { NodeHandles } from './NodeHandles'
 import { InlineEdit } from './InlineEdit'
@@ -67,6 +68,7 @@ function ClassNodeComponent({ id, data, selected }: NodeProps) {
   const updateNodeData = useDiagramStore((s) => s.updateNodeData)
   const color = d.color || EX.stroke
   const { width, height } = useNodeSize(id, 200, 150)
+  const style = resolveTextStyle(d)
 
   const setMembers = (key: 'attributes' | 'methods', members: ClassMember[]) =>
     updateNodeData(id, { [key]: members })
@@ -138,15 +140,21 @@ function ClassNodeComponent({ id, data, selected }: NodeProps) {
         />
       </div>
       <div className="relative z-[1] overflow-hidden text-ink">
-        <div className="px-2 py-1.5 text-center">
+        <div className="px-2 py-1.5">
           {d.stereotype && (
-            <div className="font-hand text-[11px] italic text-ink-dim">«{d.stereotype}»</div>
+            <div className="font-hand text-[11px] italic text-ink-dim" style={{ textAlign: style.textAlign }}>
+              «{d.stereotype}»
+            </div>
           )}
-          <div className="font-hand text-[15px] font-medium">
+          <div
+            className="font-hand font-medium"
+            style={{ fontSize: style.fontSize }}
+          >
             <InlineEdit
               value={d.name}
               onChange={(name) => updateNodeData(id, { name })}
               placeholder="ClassName"
+              textAlign={style.textAlign}
             />
           </div>
         </div>

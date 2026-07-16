@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import type { TextAlign } from '../../types'
+import { textAlignClass } from '../../lib/textStyle'
 
 interface InlineEditProps {
   value: string
@@ -8,6 +10,7 @@ interface InlineEditProps {
   multiline?: boolean
   /** When true, a single click enters edit mode (used for pure text nodes). */
   editOnClick?: boolean
+  textAlign?: TextAlign
 }
 
 /**
@@ -21,10 +24,12 @@ export function InlineEdit({
   placeholder = 'Type…',
   multiline = false,
   editOnClick = false,
+  textAlign = 'center',
 }: InlineEditProps) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(value)
   const ref = useRef<HTMLTextAreaElement>(null)
+  const alignCls = textAlignClass(textAlign)
 
   useEffect(() => {
     if (editing && ref.current) {
@@ -48,7 +53,8 @@ export function InlineEdit({
         ref={ref}
         rows={multiline ? 3 : 1}
         aria-label="Edit text"
-        className={`nodrag w-full resize-none bg-transparent text-center outline-none ${className}`}
+        className={`nodrag w-full resize-none bg-transparent outline-none ${alignCls} ${className}`}
+        style={{ textAlign }}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
@@ -68,7 +74,8 @@ export function InlineEdit({
 
   return (
     <div
-      className={`w-full cursor-text whitespace-pre-wrap break-words ${className}`}
+      className={`w-full cursor-text whitespace-pre-wrap break-words ${alignCls} ${className}`}
+      style={{ textAlign }}
       onClick={editOnClick ? () => setEditing(true) : undefined}
       onDoubleClick={() => setEditing(true)}
     >

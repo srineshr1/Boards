@@ -65,7 +65,7 @@ function ToolButton({ tool }: { tool: ToolDef }) {
           : 'text-ink-dim hover:bg-white/5 hover:text-ink',
       ].join(' ')}
     >
-      <Icon width={18} height={18} strokeWidth={1.6} />
+      <Icon width={18} height={18} />
     </button>
   )
 }

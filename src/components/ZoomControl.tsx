@@ -1,6 +1,6 @@
 import { useReactFlow, useStore } from '@xyflow/react'
 import { useDiagramStore } from '../store/diagramStore'
-import { RedoIcon, UndoIcon } from './icons'
+import { MinusIcon, PlusIcon, RedoIcon, UndoIcon } from './icons'
 
 /**
  * Bottom-left zoom + history — matches Excalidraw's docked controls.
@@ -29,7 +29,7 @@ export function ZoomControl() {
         onClick={() => zoomOut({ duration: 150 })}
         className={btn}
       >
-        −
+        <MinusIcon width={15} height={15} />
       </button>
       <button
         aria-label="Reset zoom"
@@ -45,7 +45,7 @@ export function ZoomControl() {
         onClick={() => zoomIn({ duration: 150 })}
         className={btn}
       >
-        +
+        <PlusIcon width={15} height={15} />
       </button>
       <div className="mx-0.5 h-5 w-px bg-white/10" />
       <button
@@ -56,7 +56,7 @@ export function ZoomControl() {
         onClick={() => undo()}
         className={btn}
       >
-        <UndoIcon width={16} height={16} />
+        <UndoIcon width={15} height={15} />
       </button>
       <button
         type="button"
@@ -66,7 +66,7 @@ export function ZoomControl() {
         onClick={() => redo()}
         className={btn}
       >
-        <RedoIcon width={16} height={16} />
+        <RedoIcon width={15} height={15} />
       </button>
     </div>
   )

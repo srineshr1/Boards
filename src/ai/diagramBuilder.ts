@@ -1,6 +1,7 @@
 import type { AppEdge, AppNode, ClassMember, Visibility } from '../types'
 import { nextId } from '../store/diagramStore'
 import { RELATIONSHIP_STYLES } from '../components/edges/relationshipStyles'
+import { DEFAULT_TEXT_STYLE } from '../lib/textStyle'
 import type {
   CreateDiagramArgs,
   DiagramEdgeSpec,
@@ -66,6 +67,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
   const x = spec.x ?? 100
   const y = spec.y ?? 100
   const defaults = DEFAULTS[spec.kind] ?? { width: 160, height: 90 }
+  const text = { ...DEFAULT_TEXT_STYLE }
 
   switch (spec.kind) {
     case 'classNode':
@@ -83,6 +85,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
             { id: nextId('m'), visibility: '+', text: 'method(): void' },
           ]),
           color: spec.color ?? defaults.color ?? '#22c55e',
+          ...text,
         },
         width: spec.width ?? defaults.width,
       }
@@ -91,7 +94,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
         id,
         type: 'actor',
         position: { x, y },
-        data: { label: spec.label || spec.name || 'Actor' },
+        data: { label: spec.label || spec.name || 'Actor', ...text },
         width: spec.width ?? defaults.width,
         height: spec.height ?? defaults.height,
       }
@@ -103,6 +106,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
         data: {
           label: spec.label || spec.name || 'Use Case',
           color: spec.color ?? defaults.color ?? '#a855f7',
+          ...text,
         },
         width: spec.width ?? defaults.width,
         height: spec.height ?? defaults.height,
@@ -112,7 +116,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
         id,
         type: 'boundary',
         position: { x, y },
-        data: { label: spec.label || spec.name || 'System' },
+        data: { label: spec.label || spec.name || 'System', ...text },
         width: spec.width ?? defaults.width,
         height: spec.height ?? defaults.height,
         zIndex: -1,
@@ -127,6 +131,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
           label: spec.label || '',
           shape,
           color: spec.color ?? SHAPE_COLORS[shape] ?? '#a855f7',
+          ...text,
         },
         width: spec.width ?? defaults.width,
         height: spec.height ?? defaults.height,
@@ -140,6 +145,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
         data: {
           text: spec.text || spec.label || '',
           color: spec.color ?? defaults.color ?? '#eab308',
+          ...text,
         },
         width: spec.width ?? defaults.width,
         height: spec.height ?? defaults.height,
@@ -149,7 +155,7 @@ export function buildNode(spec: DiagramNodeSpec): AppNode {
         id,
         type: 'text',
         position: { x, y },
-        data: { text: spec.text || spec.label || '' },
+        data: { text: spec.text || spec.label || '', ...text },
       }
     default: {
       const _exhaustive: never = spec.kind

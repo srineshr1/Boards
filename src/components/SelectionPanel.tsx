@@ -1,11 +1,37 @@
 import { useDiagramStore } from '../store/diagramStore'
-import type { AppEdge, AppNode, EdgeData, RelationshipKind } from '../types'
+import type {
+  AppEdge,
+  AppNode,
+  EdgeData,
+  RelationshipKind,
+  TextAlign,
+  VerticalAlign,
+} from '../types'
 import {
   RELATIONSHIP_LABELS,
   RELATIONSHIP_STYLES,
 } from './edges/relationshipStyles'
+import {
+  clampFontSize,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
+  FONT_SIZE_STEP,
+  resolveTextStyle,
+} from '../lib/textStyle'
+import {
+  AlignBottomIcon,
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignMiddleIcon,
+  AlignRightIcon,
+  AlignTopIcon,
+  MinusIcon,
+  PlusIcon,
+} from './icons'
+import type { ComponentType, SVGProps } from 'react'
 
 const SWATCHES = [
+  '#e8e8e8',
   '#a855f7',
   '#3b82f6',
   '#22c55e',
@@ -25,8 +51,64 @@ const REL_ORDER: RelationshipKind[] = [
   'extend',
 ]
 
+type Icon = ComponentType<SVGProps<SVGSVGElement>>
+
+const H_ALIGN: { id: TextAlign; label: string; Icon: Icon }[] = [
+  { id: 'left', label: 'Align left', Icon: AlignLeftIcon },
+  { id: 'center', label: 'Align center', Icon: AlignCenterIcon },
+  { id: 'right', label: 'Align right', Icon: AlignRightIcon },
+]
+
+const V_ALIGN: { id: VerticalAlign; label: string; Icon: Icon }[] = [
+  { id: 'top', label: 'Align top', Icon: AlignTopIcon },
+  { id: 'middle', label: 'Align middle', Icon: AlignMiddleIcon },
+  { id: 'bottom', label: 'Align bottom', Icon: AlignBottomIcon },
+]
+
 function nodeHasColor(n: AppNode): boolean {
   return ['shape', 'usecase', 'sticky', 'classNode'].includes(n.type ?? '')
+}
+
+function nodeHasTextStyle(n: AppNode): boolean {
+  return [
+    'shape',
+    'usecase',
+    'sticky',
+    'text',
+    'actor',
+    'boundary',
+    'classNode',
+  ].includes(n.type ?? '')
+}
+
+function SegmentedButton({
+  active,
+  label,
+  onClick,
+  children,
+}: {
+  active: boolean
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={[
+        'flex h-8 flex-1 items-center justify-center rounded-md text-sm transition-colors',
+        active
+          ? 'bg-brand/30 text-ink ring-1 ring-brand/50'
+          : 'text-ink-dim hover:bg-white/5 hover:text-ink',
+      ].join(' ')}
+    >
+      {children}
+    </button>
+  )
 }
 
 export function SelectionPanel() {
@@ -41,6 +123,8 @@ export function SelectionPanel() {
 
   if (!selNode && !selEdge) return null
 
+  const textStyle = selNode ? resolveTextStyle(selNode.data as Record<string, unknown>) : null
+
   return (
     <aside
       data-testid="selection-panel"
@@ -51,6 +135,89 @@ export function SelectionPanel() {
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-dim">
             {selNode.type} node
           </h3>
+
+          {nodeHasTextStyle(selNode) && textStyle && (
+            <>
+              <div>
+                <p className="mb-1 text-[11px] text-ink-faint">Horizontal</p>
+                <div
+                  className="flex gap-0.5 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5"
+                  role="group"
+                  aria-label="Text alignment"
+                >
+                  {H_ALIGN.map((a) => (
+                    <SegmentedButton
+                      key={a.id}
+                      active={textStyle.textAlign === a.id}
+                      label={a.label}
+                      onClick={() => updateNodeData(selNode.id, { textAlign: a.id })}
+                    >
+                      <a.Icon width={16} height={16} />
+                    </SegmentedButton>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1 text-[11px] text-ink-faint">Vertical</p>
+                <div
+                  className="flex gap-0.5 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5"
+                  role="group"
+                  aria-label="Vertical alignment"
+                >
+                  {V_ALIGN.map((a) => (
+                    <SegmentedButton
+                      key={a.id}
+                      active={textStyle.verticalAlign === a.id}
+                      label={a.label}
+                      onClick={() => updateNodeData(selNode.id, { verticalAlign: a.id })}
+                    >
+                      <a.Icon width={16} height={16} />
+                    </SegmentedButton>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1 text-[11px] text-ink-faint">Font size</p>
+                <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease font size"
+                    disabled={textStyle.fontSize <= FONT_SIZE_MIN}
+                    onClick={() =>
+                      updateNodeData(selNode.id, {
+                        fontSize: clampFontSize(textStyle.fontSize - FONT_SIZE_STEP),
+                      })
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-30"
+                  >
+                    <MinusIcon width={14} height={14} />
+                  </button>
+                  <span
+                    className="min-w-[2.5rem] text-center text-xs tabular-nums text-ink"
+                    data-testid="font-size-value"
+                  >
+                    {textStyle.fontSize}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase font size"
+                    disabled={textStyle.fontSize >= FONT_SIZE_MAX}
+                    onClick={() =>
+                      updateNodeData(selNode.id, {
+                        fontSize: clampFontSize(textStyle.fontSize + FONT_SIZE_STEP),
+                      })
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-30"
+                  >
+                    <PlusIcon width={14} height={14} />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+
           {nodeHasColor(selNode) && (
             <div>
               <p className="mb-1 text-[11px] text-ink-faint">Color</p>

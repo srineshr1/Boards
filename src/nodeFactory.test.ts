@@ -69,6 +69,20 @@ describe('createNode factory', () => {
     expect(n.width).toBe(220)
     expect(n.height).toBe(120)
   })
+
+  it('defaults text alignment to center / middle for new nodes', () => {
+    for (const tool of ['shape', 'sticky', 'text', 'usecase', 'actor', 'classNode'] as const) {
+      const n = createNode(tool, { x: 0, y: 0 })!
+      const d = n.data as {
+        textAlign?: string
+        verticalAlign?: string
+        fontSize?: number
+      }
+      expect(d.textAlign).toBe('center')
+      expect(d.verticalAlign).toBe('middle')
+      expect(d.fontSize).toBe(16)
+    }
+  })
 })
 
 describe('normalizeRect', () => {

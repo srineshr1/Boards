@@ -3,6 +3,11 @@ import { NodeResizer, type NodeProps } from '@xyflow/react'
 import { useDiagramStore } from '../../store/diagramStore'
 import type { UseCaseNodeData } from '../../types'
 import { EX } from '../../lib/roughTheme'
+import {
+  resolveTextStyle,
+  textAlignJustify,
+  verticalAlignItems,
+} from '../../lib/textStyle'
 import { SketchShape } from '../sketch/SketchShape'
 import { NodeHandles } from './NodeHandles'
 import { InlineEdit } from './InlineEdit'
@@ -13,6 +18,7 @@ function UseCaseNodeComponent({ id, data, selected }: NodeProps) {
   const updateNodeData = useDiagramStore((s) => s.updateNodeData)
   const color = d.color || EX.stroke
   const { width, height } = useNodeSize(id, 160, 90)
+  const style = resolveTextStyle(d)
 
   return (
     <div className="group relative h-full w-full">
@@ -32,12 +38,22 @@ function UseCaseNodeComponent({ id, data, selected }: NodeProps) {
           strokeWidth={selected ? 2 : 1.5}
         />
       </div>
-      <div className="relative z-[1] flex h-full w-full items-center justify-center px-4 py-3 text-center">
-        <div className="w-full font-hand text-[15px] leading-snug text-ink">
+      <div
+        className={[
+          'relative z-[1] flex h-full w-full px-4 py-3',
+          verticalAlignItems(style.verticalAlign),
+          textAlignJustify(style.textAlign),
+        ].join(' ')}
+      >
+        <div
+          className="w-full font-hand leading-snug text-ink"
+          style={{ fontSize: style.fontSize }}
+        >
           <InlineEdit
             value={d.label}
             onChange={(label) => updateNodeData(id, { label })}
             placeholder="Use Case"
+            textAlign={style.textAlign}
           />
         </div>
       </div>
