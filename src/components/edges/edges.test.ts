@@ -6,7 +6,7 @@ import {
   RELATIONSHIP_LABELS,
 } from './relationshipStyles'
 import { getFloatingEndpoints } from './floating'
-import type { InternalNode, Node } from '@xyflow/react'
+import { Position, type InternalNode, type Node } from '@xyflow/react'
 import type { RelationshipKind } from '../../types'
 
 const ALL: RelationshipKind[] = [
@@ -42,6 +42,8 @@ describe('getFloatingEndpoints', () => {
     expect(fp.sx).toBeLessThan(fp.tx)
     expect(Math.round(fp.sy)).toBe(30)
     expect(Math.round(fp.ty)).toBe(30)
+    expect(fp.sourcePos).toBe(Position.Right)
+    expect(fp.targetPos).toBe(Position.Left)
   })
 
   it('attaches to top/bottom for vertical separation', () => {
@@ -49,6 +51,8 @@ describe('getFloatingEndpoints', () => {
     expect(fp.sy).toBeGreaterThanOrEqual(50) // source bottom edge
     expect(fp.ty).toBeLessThanOrEqual(410) // target top edge
     expect(fp.sy).toBeLessThan(fp.ty)
+    expect(fp.sourcePos).toBe(Position.Bottom)
+    expect(fp.targetPos).toBe(Position.Top)
   })
 })
 

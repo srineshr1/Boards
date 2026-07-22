@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import {
   EdgeLabelRenderer,
-  getStraightPath,
+  getBezierPath,
   useInternalNode,
   useReactFlow,
   type EdgeProps,
@@ -63,6 +63,8 @@ function RelationshipEdgeComponent({
   sourceY,
   targetX,
   targetY,
+  sourcePosition,
+  targetPosition,
   data,
   selected,
 }: EdgeProps) {
@@ -83,11 +85,15 @@ function RelationshipEdgeComponent({
   const tx = fp?.tx ?? targetX
   const ty = fp?.ty ?? targetY
 
-  const [path, labelX, labelY] = getStraightPath({
+  // Curved (bezier) path — smoother and neater than straight lines.
+  const [path, labelX, labelY] = getBezierPath({
     sourceX: sx,
     sourceY: sy,
+    sourcePosition: fp?.sourcePos ?? sourcePosition,
     targetX: tx,
     targetY: ty,
+    targetPosition: fp?.targetPos ?? targetPosition,
+    curvature: 0.35,
   })
 
   const startId = `ms-${id}`

@@ -1,0 +1,13 @@
+name = "boards-ai"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Non-secret config. The GROQ_API_KEY is a SECRET — set it with:
+#   npx wrangler secret put GROQ_API_KEY
+[vars]
+AI_MODEL = "openai/gpt-oss-20b"
+AI_UPSTREAM_URL = "https://api.groq.com/openai/v1/chat/completions"
+# Lock the proxy to your site(s) so nobody else can drive your key:
+AI_ALLOWED_ORIGINS = "https://boards-srinesh-1b37c.web.app,https://boards-srinesh-1b37c.firebaseapp.com"
+AI_PER_IP_DAILY_PROMPTS = "4"
+AI_GLOBAL_DAILY_PROMPTS = "150"

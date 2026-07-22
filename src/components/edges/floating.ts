@@ -1,4 +1,4 @@
-import type { InternalNode, Node } from '@xyflow/react'
+import { Position, type InternalNode, type Node } from '@xyflow/react'
 
 interface Pt {
   x: number
@@ -29,16 +29,41 @@ function intersection(node: InternalNode<Node>, other: InternalNode<Node>): Pt {
   return { x: w * (xx3 + yy3) + x2, y: h * (-xx3 + yy3) + y2 }
 }
 
+/** Which side of the node the boundary point sits on (for bezier curvature). */
+function edgeSide(node: InternalNode<Node>, p: Pt): Position {
+  const x = node.internals.positionAbsolute.x
+  const y = node.internals.positionAbsolute.y
+  const w = node.measured.width ?? 0
+  const h = node.measured.height ?? 0
+  const dl = Math.abs(p.x - x)
+  const dr = Math.abs(p.x - (x + w))
+  const dt = Math.abs(p.y - y)
+  const db = Math.abs(p.y - (y + h))
+  const min = Math.min(dl, dr, dt, db)
+  if (min === dt) return Position.Top
+  if (min === db) return Position.Bottom
+  if (min === dl) return Position.Left
+  return Position.Right
+}
+
 /**
  * Endpoints for a floating edge: each attaches to the boundary point of its
- * node that faces the other node. Returns null until both nodes are measured.
+ * node that faces the other node, plus the side it exits (for bezier curves).
+ * Returns null until both nodes are measured.
  */
 export function getFloatingEndpoints(
   source?: InternalNode<Node>,
   target?: InternalNode<Node>,
-): { sx: number; sy: number; tx: number; ty: number } | null {
+): { sx: number; sy: number; tx: number; ty: number; sourcePos: Position; targetPos: Position } | null {
   if (!isMeasured(source) || !isMeasured(target)) return null
   const sp = intersection(source!, target!)
   const tp = intersection(target!, source!)
-  return { sx: sp.x, sy: sp.y, tx: tp.x, ty: tp.y }
+  return {
+    sx: sp.x,
+    sy: sp.y,
+    tx: tp.x,
+    ty: tp.y,
+    sourcePos: edgeSide(source!, sp),
+    targetPos: edgeSide(target!, tp),
+  }
 }

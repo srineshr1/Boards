@@ -1,0 +1,13 @@
+{
+  "name": "boards-ai-worker",
+  "description": "Cloudflare Worker AI proxy for Boards — keeps the Groq key server-side.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler@latest dev",
+    "deploy": "npx wrangler@latest deploy",
+    "secret": "npx wrangler@latest secret put GROQ_API_KEY",
+    "login": "npx wrangler@latest login",
+    "tail": "npx wrangler@latest tail"
+  }
+}
