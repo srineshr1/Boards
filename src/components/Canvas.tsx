@@ -190,7 +190,7 @@ function CanvasInner() {
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full"
+      className="canvas-surface relative h-full w-full"
       data-testid="canvas"
       style={{ cursor: isCreating || draft ? 'crosshair' : undefined }}
     >
@@ -222,15 +222,15 @@ function CanvasInner() {
         maxZoom={4}
         proOptions={{ hideAttribution: true }}
         fitView
-        className="bg-canvas"
+        className="bg-transparent"
         colorMode="dark"
       >
         <Background
           variant={BackgroundVariant.Dots}
-          gap={24}
+          gap={26}
           size={1}
-          color="#1c1c1c"
-          style={{ backgroundColor: EX.canvas }}
+          color="rgba(255,255,255,0.07)"
+          style={{ backgroundColor: 'transparent' }}
         />
       </ReactFlow>
 

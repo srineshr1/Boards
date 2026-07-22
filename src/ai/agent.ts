@@ -38,12 +38,13 @@ export async function callChatCompletions(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ChatMessage> {
   const url = `${normalizeBaseUrl(settings.baseUrl)}/chat/completions`
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  // Managed mode sends no client key — the server proxy injects it. BYOK
+  // (a non-empty key) is still supported for direct API use.
+  if (settings.apiKey.trim()) headers.Authorization = `Bearer ${settings.apiKey}`
   const res = await fetchImpl(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`,
-    },
+    headers,
     body: JSON.stringify({
       model: settings.model,
       messages,
@@ -119,14 +120,13 @@ export async function runAgent(
   } = {},
 ): Promise<AgentResult> {
   const settings = options.settings ?? loadAiSettings()
-  if (!settings.apiKey.trim()) {
-    throw new Error('API key is required. Open AI settings and paste your key.')
+  // Managed mode: the API key lives on the server proxy, so it is not required
+  // in the browser. Validate that the endpoint and model are configured.
+  if (!settings.baseUrl.trim()) {
+    throw new Error('AI endpoint is not configured.')
   }
   if (!settings.model.trim()) {
-    throw new Error('Model name is required.')
-  }
-  if (!settings.baseUrl.trim()) {
-    throw new Error('Base URL is required.')
+    throw new Error('AI model is not configured.')
   }
 
   const fetchImpl = options.fetchImpl ?? fetch

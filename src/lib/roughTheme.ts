@@ -1,15 +1,21 @@
-/** Excalidraw-style dark palette used across canvas chrome and nodes. */
+import { palette } from './tokens'
+
+/**
+ * Excalidraw-style dark palette used across canvas chrome and nodes.
+ * Derived from the shared `palette` in `tokens.ts` — do not hard-code hex
+ * values here (the `tokens.test.ts` drift guard enforces this).
+ */
 export const EX = {
-  canvas: '#121212',
-  surface: '#232329',
-  surfaceRaised: '#2e2e36',
-  border: '#3d3d47',
-  ink: '#e8e8e8',
-  inkDim: '#a0a0a8',
-  inkFaint: '#6e6e78',
+  canvas: palette.canvas,
+  surface: palette.surface,
+  surfaceRaised: palette.surfaceRaised,
+  border: palette.surfaceBorder,
+  ink: palette.ink,
+  inkDim: palette.inkDim,
+  inkFaint: palette.inkFaint,
   /** Brand purple used for primary actions (Share). */
-  brand: '#6965db',
-  brandHover: '#5b57d1',
-  stroke: '#e8e8e8',
-  selection: '#6965db',
+  brand: palette.brand,
+  brandHover: palette.brandHover,
+  stroke: palette.ink,
+  selection: palette.brand,
 } as const

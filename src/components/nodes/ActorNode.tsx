@@ -21,13 +21,17 @@ function ActorNodeComponent({ id, data, selected }: NodeProps) {
         viewBox="0 0 46 70"
         fill="none"
         stroke={stroke}
-        strokeWidth={1.8}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden
       >
-        <circle cx="23" cy="11" r="8" />
-        <path d="M23 19 V44 M8 28 H38 M23 44 L10 64 M23 44 L36 64" />
+        {/* Canonical UML actor: head, straight spine, arms, inverted-V legs. */}
+        <circle cx="23" cy="11" r="7" />
+        <path d="M23 18v23" />
+        <path d="M10 27h26" />
+        <path d="M23 41 12 63" />
+        <path d="M23 41 34 63" />
       </svg>
       <div
         className="mt-1 max-w-[140px] font-hand text-ink"

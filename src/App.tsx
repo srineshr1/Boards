@@ -4,8 +4,9 @@ import { Canvas } from './components/Canvas'
 import { DiagramManagerPanel } from './components/DiagramManagerPanel'
 import { ExportMenu } from './components/ExportMenu'
 import { AiPanel } from './components/AiPanel'
+import { AiReopenPill } from './components/AiReopenPill'
 import { Toolbar } from './components/Toolbar'
-import { SparklesIcon } from './components/icons'
+import { Kbd } from './components/ui'
 import { useDiagramManager } from './store/diagramManager'
 import { useDiagramStore } from './store/diagramStore'
 import { useAiStore } from './store/aiStore'
@@ -43,11 +44,12 @@ export default function App() {
   }, [save])
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-canvas text-ink">
+    <div className="canvas-surface relative h-full w-full overflow-hidden text-ink">
       <main className="absolute inset-0">
         <Canvas />
         <DiagramManagerPanel open={panelOpen} onClose={() => setPanelOpen(false)} />
         <AiPanel open={aiOpen} onClose={() => setAiOpen(false)} />
+        <AiReopenPill active={aiOpen} onClick={() => setAiOpen(!aiOpen)} />
         {!ready && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-ink-faint">
             Loading…
@@ -62,22 +64,6 @@ export default function App() {
         onOpenDiagrams={() => setPanelOpen(true)}
         rightSlot={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-testid="ai-toggle"
-              title="AI Diagram"
-              aria-pressed={aiOpen}
-              onClick={() => setAiOpen(!aiOpen)}
-              className={[
-                'flex items-center gap-1.5 rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-xs font-medium shadow-toolbar backdrop-blur-md',
-                aiOpen
-                  ? 'text-brand ring-1 ring-brand/40'
-                  : 'text-ink-dim hover:text-ink',
-              ].join(' ')}
-            >
-              <SparklesIcon width={14} height={14} />
-              AI
-            </button>
             <ExportMenu />
           </div>
         }
@@ -88,12 +74,8 @@ export default function App() {
         <div className="pointer-events-auto">
           <Toolbar />
         </div>
-        <p className="pointer-events-none mt-2 text-center text-[11px] text-ink-faint">
-          To move canvas, hold{' '}
-          <kbd className="rounded border border-white/10 bg-surface px-1 py-0.5 text-[10px]">
-            Space
-          </kbd>{' '}
-          or use the hand tool
+        <p className="pointer-events-none mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-ink-faint">
+          To move canvas, hold <Kbd>Space</Kbd> or use the hand tool
         </p>
       </div>
     </div>

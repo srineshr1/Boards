@@ -4,6 +4,7 @@ import {
   RELATIONSHIP_LABELS,
   RELATIONSHIP_STYLES,
 } from './edges/relationshipStyles'
+import { Panel, cx } from './ui'
 
 const ORDER: RelationshipKind[] = [
   'association',
@@ -28,9 +29,9 @@ export function ConnectorPalette() {
   if (activeTool !== 'connector') return null
 
   return (
-    <div
+    <Panel
       data-testid="connector-palette"
-      className="pointer-events-auto absolute left-1/2 top-[4.5rem] z-20 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-surface/95 p-1.5 shadow-toolbar backdrop-blur-md"
+      className="pointer-events-auto absolute left-1/2 top-[4.5rem] z-chrome flex -translate-x-1/2 flex-wrap items-center gap-1 p-1.5 animate-pop-in"
     >
       {ORDER.map((kind) => {
         const active = connectorKind === kind
@@ -41,18 +42,18 @@ export function ConnectorPalette() {
             type="button"
             aria-pressed={active}
             onClick={() => setConnectorKind(kind)}
-            className={[
-              'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
+            className={cx(
+              'focus-ring rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
               active
-                ? 'bg-surface-raised text-ink ring-1'
+                ? 'bg-surface-raised text-ink'
                 : 'text-ink-dim hover:bg-surface-raised hover:text-ink',
-            ].join(' ')}
+            )}
             style={active ? { boxShadow: `inset 0 0 0 1px ${color}`, color } : undefined}
           >
             {RELATIONSHIP_LABELS[kind]}
           </button>
         )
       })}
-    </div>
+    </Panel>
   )
 }

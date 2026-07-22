@@ -25,9 +25,12 @@ import {
   AlignMiddleIcon,
   AlignRightIcon,
   AlignTopIcon,
+  CheckIcon,
   MinusIcon,
   PlusIcon,
+  TrashIcon,
 } from './icons'
+import { Button, IconButton, Panel, cx } from './ui'
 import type { ComponentType, SVGProps } from 'react'
 
 const SWATCHES = [
@@ -81,6 +84,10 @@ function nodeHasTextStyle(n: AppNode): boolean {
   ].includes(n.type ?? '')
 }
 
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="mb-1 text-[11px] text-ink-faint">{children}</p>
+}
+
 function SegmentedButton({
   active,
   label,
@@ -99,15 +106,55 @@ function SegmentedButton({
       title={label}
       aria-pressed={active}
       onClick={onClick}
-      className={[
-        'flex h-8 flex-1 items-center justify-center rounded-md text-sm transition-colors',
+      className={cx(
+        'focus-ring flex h-8 flex-1 items-center justify-center rounded-md text-sm transition-colors',
         active
-          ? 'bg-brand/30 text-ink ring-1 ring-brand/50'
+          ? 'bg-brand/25 text-ink ring-1 ring-brand/40'
           : 'text-ink-dim hover:bg-white/5 hover:text-ink',
-      ].join(' ')}
+      )}
     >
       {children}
     </button>
+  )
+}
+
+function Swatches({
+  value,
+  onPick,
+}: {
+  value?: string
+  onPick: (color: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {SWATCHES.map((c) => {
+        const selected = value?.toLowerCase() === c.toLowerCase()
+        return (
+          <button
+            key={c}
+            type="button"
+            aria-label={`Color ${c}`}
+            aria-pressed={selected}
+            onClick={() => onPick(c)}
+            className={cx(
+              'focus-ring relative h-6 w-6 rounded-md transition',
+              selected
+                ? 'ring-2 ring-white ring-offset-1 ring-offset-surface'
+                : 'ring-1 ring-white/10 hover:ring-white/30',
+            )}
+            style={{ background: c }}
+          >
+            {selected && (
+              <CheckIcon
+                width={14}
+                height={14}
+                className="absolute inset-0 m-auto text-black/75 [filter:drop-shadow(0_0_1px_rgba(255,255,255,0.6))]"
+              />
+            )}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -123,12 +170,17 @@ export function SelectionPanel() {
 
   if (!selNode && !selEdge) return null
 
-  const textStyle = selNode ? resolveTextStyle(selNode.data as Record<string, unknown>) : null
+  const textStyle = selNode
+    ? resolveTextStyle(selNode.data as Record<string, unknown>)
+    : null
+  const nodeColor = selNode
+    ? ((selNode.data as Record<string, unknown>).color as string | undefined)
+    : undefined
 
   return (
-    <aside
+    <Panel
       data-testid="selection-panel"
-      className="absolute right-3 top-16 z-20 w-60 rounded-xl border border-white/10 bg-surface/95 p-3 text-sm shadow-toolbar backdrop-blur-md"
+      className={cx('absolute right-3 top-16 z-chrome w-60 animate-fade-in p-3 text-sm')}
     >
       {selNode && (
         <div className="space-y-3">
@@ -139,7 +191,7 @@ export function SelectionPanel() {
           {nodeHasTextStyle(selNode) && textStyle && (
             <>
               <div>
-                <p className="mb-1 text-[11px] text-ink-faint">Horizontal</p>
+                <SectionLabel>Horizontal</SectionLabel>
                 <div
                   className="flex gap-0.5 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5"
                   role="group"
@@ -159,7 +211,7 @@ export function SelectionPanel() {
               </div>
 
               <div>
-                <p className="mb-1 text-[11px] text-ink-faint">Vertical</p>
+                <SectionLabel>Vertical</SectionLabel>
                 <div
                   className="flex gap-0.5 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5"
                   role="group"
@@ -179,40 +231,40 @@ export function SelectionPanel() {
               </div>
 
               <div>
-                <p className="mb-1 text-[11px] text-ink-faint">Font size</p>
+                <SectionLabel>Font size</SectionLabel>
                 <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-surface-raised/60 p-0.5">
-                  <button
-                    type="button"
-                    aria-label="Decrease font size"
+                  <IconButton
+                    label="Decrease font size"
+                    size="sm"
+                    tooltip={false}
                     disabled={textStyle.fontSize <= FONT_SIZE_MIN}
                     onClick={() =>
                       updateNodeData(selNode.id, {
                         fontSize: clampFontSize(textStyle.fontSize - FONT_SIZE_STEP),
                       })
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-30"
                   >
                     <MinusIcon width={14} height={14} />
-                  </button>
+                  </IconButton>
                   <span
                     className="min-w-[2.5rem] text-center text-xs tabular-nums text-ink"
                     data-testid="font-size-value"
                   >
                     {textStyle.fontSize}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Increase font size"
+                  <IconButton
+                    label="Increase font size"
+                    size="sm"
+                    tooltip={false}
                     disabled={textStyle.fontSize >= FONT_SIZE_MAX}
                     onClick={() =>
                       updateNodeData(selNode.id, {
                         fontSize: clampFontSize(textStyle.fontSize + FONT_SIZE_STEP),
                       })
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-30"
                   >
                     <PlusIcon width={14} height={14} />
-                  </button>
+                  </IconButton>
                 </div>
               </div>
             </>
@@ -220,33 +272,29 @@ export function SelectionPanel() {
 
           {nodeHasColor(selNode) && (
             <div>
-              <p className="mb-1 text-[11px] text-ink-faint">Color</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SWATCHES.map((c) => (
-                  <button
-                    key={c}
-                    aria-label={`Color ${c}`}
-                    onClick={() => updateNodeData(selNode.id, { color: c })}
-                    className="h-6 w-6 rounded-md ring-1 ring-white/10"
-                    style={{ background: c }}
-                  />
-                ))}
-              </div>
+              <SectionLabel>Color</SectionLabel>
+              <Swatches
+                value={nodeColor}
+                onPick={(color) => updateNodeData(selNode.id, { color })}
+              />
             </div>
           )}
-          <button
+
+          <Button
+            variant="danger"
+            className="w-full"
+            leadingIcon={<TrashIcon width={15} height={15} />}
             onClick={() => removeNode(selNode.id)}
-            className="w-full rounded-lg px-2 py-1.5 text-xs font-medium text-accent-pink ring-1 ring-accent-pink/40 hover:bg-accent-pink/10"
           >
             Delete node
-          </button>
+          </Button>
         </div>
       )}
 
       {selEdge && !selNode && (
         <EdgeControls edge={selEdge} onChange={(d) => updateEdgeData(selEdge.id, d)} />
       )}
-    </aside>
+    </Panel>
   )
 }
 
@@ -270,7 +318,7 @@ function EdgeControls({
           const rel = e.target.value as RelationshipKind
           onChange({ relationship: rel, color: RELATIONSHIP_STYLES[rel].defaultColor })
         }}
-        className="w-full rounded-lg border border-surface-border bg-surface-raised px-2 py-1.5 text-sm text-ink outline-none"
+        className="focus-ring w-full rounded-lg border border-white/10 bg-surface-raised px-2 py-1.5 text-sm text-ink outline-none"
       >
         {REL_ORDER.map((r) => (
           <option key={r} value={r}>
@@ -286,7 +334,7 @@ function EdgeControls({
             value={d.sourceMultiplicity ?? ''}
             onChange={(e) => onChange({ sourceMultiplicity: e.target.value })}
             placeholder="1"
-            className="mt-0.5 w-full rounded-md border border-surface-border bg-surface-raised px-2 py-1 text-xs text-ink outline-none"
+            className="focus-ring mt-0.5 w-full rounded-md border border-white/10 bg-surface-raised px-2 py-1 text-xs text-ink outline-none"
           />
         </label>
         <label className="flex-1 text-[11px] text-ink-faint">
@@ -295,24 +343,14 @@ function EdgeControls({
             value={d.targetMultiplicity ?? ''}
             onChange={(e) => onChange({ targetMultiplicity: e.target.value })}
             placeholder="*"
-            className="mt-0.5 w-full rounded-md border border-surface-border bg-surface-raised px-2 py-1 text-xs text-ink outline-none"
+            className="focus-ring mt-0.5 w-full rounded-md border border-white/10 bg-surface-raised px-2 py-1 text-xs text-ink outline-none"
           />
         </label>
       </div>
 
       <div>
-        <p className="mb-1 text-[11px] text-ink-faint">Color</p>
-        <div className="flex flex-wrap gap-1.5">
-          {SWATCHES.map((c) => (
-            <button
-              key={c}
-              aria-label={`Color ${c}`}
-              onClick={() => onChange({ color: c })}
-              className="h-6 w-6 rounded-md ring-1 ring-white/10"
-              style={{ background: c }}
-            />
-          ))}
-        </div>
+        <SectionLabel>Color</SectionLabel>
+        <Swatches value={d.color} onPick={(color) => onChange({ color })} />
       </div>
     </div>
   )

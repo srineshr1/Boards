@@ -14,6 +14,7 @@ import {
   TextIcon,
   UseCaseIcon,
 } from './icons'
+import { Divider, IconButton, Panel } from './ui'
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
@@ -21,10 +22,12 @@ interface ToolDef {
   id: ToolId
   label: string
   icon: Icon
+  /** Keyboard shortcut, when one exists (see useKeyboardShortcuts). */
+  shortcut?: string
 }
 
 const freeformTools: ToolDef[] = [
-  { id: 'select', label: 'Select', icon: CursorIcon },
+  { id: 'select', label: 'Select', icon: CursorIcon, shortcut: 'V' },
   { id: 'pan', label: 'Pan', icon: HandIcon },
   { id: 'shape', label: 'Shape', icon: ShapeIcon },
   { id: 'text', label: 'Text', icon: TextIcon },
@@ -51,37 +54,29 @@ function ToolButton({ tool }: { tool: ToolDef }) {
   const Icon = tool.icon
 
   return (
-    <button
-      type="button"
-      title={tool.label}
-      aria-label={tool.label}
-      aria-pressed={active}
+    <IconButton
+      label={tool.label}
+      shortcut={tool.shortcut}
+      active={active}
+      size="sm"
+      tooltipSide="bottom"
       data-tool={tool.id}
       onClick={() => setTool(tool.id)}
-      className={[
-        'relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
-        active
-          ? 'bg-brand/25 text-ink'
-          : 'text-ink-dim hover:bg-white/5 hover:text-ink',
-      ].join(' ')}
     >
-      <Icon width={18} height={18} />
-    </button>
+      <Icon width={16} height={16} />
+    </IconButton>
   )
-}
-
-function Divider() {
-  return <div className="mx-0.5 h-6 w-px bg-white/10" />
 }
 
 /**
  * Floating top-center toolbar — Excalidraw chrome layout.
+ * Outer height is h-8 to match TopBar action buttons.
  */
 export function Toolbar() {
   return (
-    <div
+    <Panel
       data-testid="toolbar"
-      className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-white/10 bg-surface/95 px-1.5 py-1 shadow-toolbar backdrop-blur-md"
+      className="pointer-events-auto flex h-8 items-center gap-0.5 px-1"
     >
       {freeformTools.map((t) => (
         <ToolButton key={t.id} tool={t} />
@@ -94,6 +89,6 @@ export function Toolbar() {
       {extraTools.map((t) => (
         <ToolButton key={t.id} tool={t} />
       ))}
-    </div>
+    </Panel>
   )
 }

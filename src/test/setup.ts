@@ -27,6 +27,11 @@ if (!('ResizeObserver' in window)) {
   window.ResizeObserver = ResizeObserver
 }
 
+// jsdom does not implement scrollIntoView; components call it after updates.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {}
+}
+
 if (!('localStorage' in globalThis) || globalThis.localStorage == null) {
   const store = new Map<string, string>()
   const localStorageMock = {

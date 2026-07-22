@@ -65,12 +65,27 @@ describe('callChatCompletions', () => {
 })
 
 describe('runAgent', () => {
-  it('requires an API key', async () => {
+  it('does not require a client API key (managed proxy injects it)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        choices: [{ message: { role: 'assistant', content: 'Done.' } }],
+      }),
+    )
+    const result = await runAgent([], 'draw something', {
+      settings: { ...settings, apiKey: '' },
+      fetchImpl,
+    })
+    expect(result.assistantText).toBe('Done.')
+    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit]
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined()
+  })
+
+  it('requires a configured endpoint', async () => {
     await expect(
       runAgent([], 'draw something', {
-        settings: { ...settings, apiKey: '' },
+        settings: { ...settings, baseUrl: '' },
       }),
-    ).rejects.toThrow(/API key/)
+    ).rejects.toThrow(/not configured/i)
   })
 
   it('runs a tool call then returns final text', async () => {

@@ -1,50 +1,24 @@
 import type { AiSettings } from './types'
 
-const KEY_API = 'boards:ai:apiKey'
-const KEY_BASE = 'boards:ai:baseUrl'
-const KEY_MODEL = 'boards:ai:model'
+/**
+ * Managed mode. The API key is NOT held in the browser — requests go to the
+ * same-origin proxy at /api, which injects the key server-side and enforces
+ * guardrails. These values are effectively constant; there is nothing for the
+ * user to configure.
+ */
+export const MANAGED_MODEL = 'llama-3.1-8b-instant'
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   apiKey: '',
-  baseUrl: 'https://api.openai.com/v1',
-  model: 'gpt-4o-mini',
-}
-
-function read(key: string, fallback: string): string {
-  if (typeof localStorage === 'undefined') return fallback
-  try {
-    return localStorage.getItem(key) ?? fallback
-  } catch {
-    return fallback
-  }
-}
-
-function write(key: string, value: string) {
-  if (typeof localStorage === 'undefined') return
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* ignore quota / private mode */
-  }
+  baseUrl: '/api',
+  model: MANAGED_MODEL,
 }
 
 export function loadAiSettings(): AiSettings {
-  return {
-    apiKey: read(KEY_API, DEFAULT_AI_SETTINGS.apiKey),
-    baseUrl: read(KEY_BASE, DEFAULT_AI_SETTINGS.baseUrl),
-    model: read(KEY_MODEL, DEFAULT_AI_SETTINGS.model),
-  }
+  return { ...DEFAULT_AI_SETTINGS }
 }
 
-export function saveAiSettings(settings: Partial<AiSettings>): AiSettings {
-  const current = loadAiSettings()
-  const next: AiSettings = {
-    apiKey: settings.apiKey ?? current.apiKey,
-    baseUrl: (settings.baseUrl ?? current.baseUrl).replace(/\/+$/, ''),
-    model: settings.model ?? current.model,
-  }
-  write(KEY_API, next.apiKey)
-  write(KEY_BASE, next.baseUrl)
-  write(KEY_MODEL, next.model)
-  return next
+/** Kept for API compatibility; nothing is user-configurable in managed mode. */
+export function saveAiSettings(_settings?: Partial<AiSettings>): AiSettings {
+  return { ...DEFAULT_AI_SETTINGS }
 }

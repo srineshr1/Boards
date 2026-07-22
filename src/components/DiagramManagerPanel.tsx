@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useDiagramManager } from '../store/diagramManager'
-import { PlusIcon, TrashIcon } from './icons'
+import { CloseIcon, PlusIcon, TrashIcon } from './icons'
+import { DrawerHeader, IconButton } from './ui'
 
 interface DiagramManagerPanelProps {
   open: boolean
@@ -36,54 +37,51 @@ export function DiagramManagerPanel({ open, onClose }: DiagramManagerPanelProps)
   return (
     <>
       <div
-        className="absolute inset-0 z-30 bg-black/40"
+        className="absolute inset-0 z-overlay bg-black/40 animate-fade-in"
         onClick={onClose}
         aria-hidden
       />
       <aside
         data-testid="diagram-panel"
-        className="absolute left-0 top-0 z-40 flex h-full w-72 flex-col border-r border-surface-border bg-surface shadow-toolbar"
+        className="absolute left-3 top-16 bottom-3 z-drawer flex w-72 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border border-white/10 bg-surface shadow-overlay animate-slide-in-left"
       >
-        <div className="flex items-center justify-between border-b border-surface-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-ink">My Diagrams</h2>
-          <button
-            aria-label="Close panel"
-            onClick={onClose}
-            className="rounded p-1 text-ink-dim hover:bg-surface-raised hover:text-ink"
-          >
-            ✕
-          </button>
-        </div>
+        <DrawerHeader
+          title="My Diagrams"
+          actions={
+            <IconButton label="Close panel" size="sm" tooltipSide="bottom" onClick={onClose}>
+              <CloseIcon width={16} height={16} />
+            </IconButton>
+          }
+        />
 
         <button
+          type="button"
           onClick={async () => {
             await save()
             await newDiagram()
             onClose()
           }}
-          className="mx-3 mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-accent-violet/20 px-3 py-2 text-sm font-medium text-accent-violet ring-1 ring-accent-violet/40 hover:bg-accent-violet/30"
+          className="focus-ring mx-3 mt-3 flex items-center justify-center gap-1.5 rounded-lg bg-accent-violet/20 px-3 py-2 text-sm font-medium text-accent-violet ring-1 ring-accent-violet/40 transition-colors hover:bg-accent-violet/30"
         >
           <PlusIcon width={16} height={16} /> New diagram
         </button>
 
         <div className="mt-2 flex-1 overflow-y-auto px-2 py-2">
           {list.length === 0 && (
-            <p className="px-2 py-4 text-center text-xs text-ink-faint">
-              No diagrams yet.
-            </p>
+            <p className="px-2 py-4 text-center text-xs text-ink-faint">No diagrams yet.</p>
           )}
           {list.map((d) => (
             <div
               key={d.id}
               className={[
-                'group mb-1 flex items-center justify-between rounded-lg px-2 py-2',
+                'group mb-1 flex items-center justify-between rounded-lg px-2 py-2 transition-colors',
                 d.id === currentId
                   ? 'bg-surface-raised ring-1 ring-accent-violet/40'
                   : 'hover:bg-surface-raised',
               ].join(' ')}
             >
               <button
-                className="flex-1 text-left"
+                className="focus-ring min-w-0 flex-1 rounded text-left"
                 onClick={async () => {
                   await save()
                   await openDiagram(d.id)
@@ -100,13 +98,13 @@ export function DiagramManagerPanel({ open, onClose }: DiagramManagerPanelProps)
                       remove(d.id)
                       setConfirmId(null)
                     }}
-                    className="rounded px-1.5 py-0.5 text-[10px] font-medium text-accent-pink ring-1 ring-accent-pink/40"
+                    className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] font-medium text-accent-pink ring-1 ring-accent-pink/40 transition-colors hover:bg-accent-pink/10"
                   >
                     Delete
                   </button>
                   <button
                     onClick={() => setConfirmId(null)}
-                    className="rounded px-1.5 py-0.5 text-[10px] text-ink-dim"
+                    className="focus-ring rounded-md px-1.5 py-0.5 text-[10px] text-ink-dim transition-colors hover:text-ink"
                   >
                     Cancel
                   </button>
@@ -115,7 +113,7 @@ export function DiagramManagerPanel({ open, onClose }: DiagramManagerPanelProps)
                 <button
                   aria-label={`Delete ${d.name}`}
                   onClick={() => setConfirmId(d.id)}
-                  className="rounded p-1 text-ink-faint opacity-0 transition-opacity hover:text-accent-pink group-hover:opacity-100"
+                  className="focus-ring rounded-md p-1 text-ink-faint opacity-0 transition-opacity hover:text-accent-pink group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <TrashIcon width={15} height={15} />
                 </button>

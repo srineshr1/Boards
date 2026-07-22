@@ -6,3 +6,11 @@ dist-ssr
 .vite
 coverage
 *.log
+
+# Local env — NEVER commit secrets. The server-side key is read from here in dev.
+.env
+.env.*
+!.env.example
+
+# Firebase functions build output
+functions/lib

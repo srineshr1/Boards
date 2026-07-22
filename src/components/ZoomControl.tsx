@@ -1,6 +1,7 @@
 import { useReactFlow, useStore } from '@xyflow/react'
 import { useDiagramStore } from '../store/diagramStore'
 import { MinusIcon, PlusIcon, RedoIcon, UndoIcon } from './icons'
+import { Divider, IconButton, Panel, Tooltip } from './ui'
 
 /**
  * Bottom-left zoom + history — matches Excalidraw's docked controls.
@@ -15,59 +16,60 @@ export function ZoomControl() {
   const canUndo = useDiagramStore((s) => s.past.length > 0)
   const canRedo = useDiagramStore((s) => s.future.length > 0)
 
-  const btn =
-    'flex h-8 w-8 items-center justify-center rounded-md text-ink-dim hover:bg-white/5 hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
-
   return (
-    <div
+    <Panel
       data-testid="zoom-control"
-      className="pointer-events-auto absolute bottom-4 left-4 z-20 flex items-center gap-0.5 rounded-lg border border-white/10 bg-surface/95 p-1 shadow-toolbar backdrop-blur-md"
+      className="pointer-events-auto absolute bottom-3 left-3 z-chrome flex h-8 items-center gap-0.5 px-1"
     >
-      <button
-        aria-label="Zoom out"
-        title="Zoom out"
+      <IconButton
+        label="Zoom out"
+        size="sm"
+        shortcut="−"
         onClick={() => zoomOut({ duration: 150 })}
-        className={btn}
       >
         <MinusIcon width={15} height={15} />
-      </button>
-      <button
-        aria-label="Reset zoom"
-        title="Reset to 100%"
-        onClick={() => zoomTo(1, { duration: 150 })}
-        className="min-w-[3.25rem] rounded-md px-1.5 py-1 text-center text-xs tabular-nums text-ink-dim hover:bg-white/5 hover:text-ink"
-      >
-        {pct}%
-      </button>
-      <button
-        aria-label="Zoom in"
-        title="Zoom in"
+      </IconButton>
+
+      <Tooltip label="Reset to 100%">
+        <button
+          type="button"
+          aria-label="Reset zoom"
+          onClick={() => zoomTo(1, { duration: 150 })}
+          className="focus-ring flex h-7 min-w-[3.25rem] items-center justify-center rounded-lg px-1.5 text-center text-[13px] font-medium tabular-nums text-ink-dim transition-colors duration-150 ease-out-soft hover:bg-white/5 hover:text-ink"
+        >
+          {pct}%
+        </button>
+      </Tooltip>
+
+      <IconButton
+        label="Zoom in"
+        size="sm"
+        shortcut="+"
         onClick={() => zoomIn({ duration: 150 })}
-        className={btn}
       >
         <PlusIcon width={15} height={15} />
-      </button>
-      <div className="mx-0.5 h-5 w-px bg-white/10" />
-      <button
-        type="button"
-        aria-label="Undo"
-        title="Undo (Ctrl+Z)"
+      </IconButton>
+
+      <Divider />
+
+      <IconButton
+        label="Undo"
+        size="sm"
+        shortcut="Ctrl+Z"
         disabled={!canUndo}
         onClick={() => undo()}
-        className={btn}
       >
         <UndoIcon width={15} height={15} />
-      </button>
-      <button
-        type="button"
-        aria-label="Redo"
-        title="Redo (Ctrl+Shift+Z)"
+      </IconButton>
+      <IconButton
+        label="Redo"
+        size="sm"
+        shortcut="Ctrl+Shift+Z"
         disabled={!canRedo}
         onClick={() => redo()}
-        className={btn}
       >
         <RedoIcon width={15} height={15} />
-      </button>
-    </div>
+      </IconButton>
+    </Panel>
   )
 }

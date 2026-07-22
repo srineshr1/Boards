@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import { historyFromUi, runAgent } from '../ai/agent'
-import { loadAiSettings, saveAiSettings } from '../ai/settings'
+import { loadAiSettings } from '../ai/settings'
+import { loadAiWindowRect, saveAiWindowRect, type AiWindowRect } from '../ai/windowState'
+import {
+  DAILY_PROMPT_LIMIT,
+  consumePrompt,
+  exhaustPrompts,
+  getPromptsLeft,
+} from '../ai/aiQuota'
 import type { AiSettings, UiChatMessage } from '../ai/types'
 
 let msgCounter = 1
@@ -10,45 +17,59 @@ function msgId(): string {
 
 export interface AiState {
   panelOpen: boolean
+  windowRect: AiWindowRect
   settings: AiSettings
   settingsOpen: boolean
   messages: UiChatMessage[]
   busy: boolean
   error: string | null
+  /** Remaining prompts today (client mirror of the server per-IP cap). */
+  promptsLeft: number
+  promptLimit: number
 
   setPanelOpen: (open: boolean) => void
   togglePanel: () => void
+  setWindowRect: (rect: Partial<AiWindowRect>) => void
   setSettingsOpen: (open: boolean) => void
-  updateSettings: (partial: Partial<AiSettings>) => void
+  refreshQuota: () => void
   clearChat: () => void
   sendMessage: (text: string) => Promise<void>
 }
 
 export const useAiStore = create<AiState>((set, get) => ({
   panelOpen: false,
+  windowRect: loadAiWindowRect(),
   settings: loadAiSettings(),
-  settingsOpen: !loadAiSettings().apiKey,
+  settingsOpen: false,
   messages: [],
   busy: false,
   error: null,
+  promptsLeft: getPromptsLeft(),
+  promptLimit: DAILY_PROMPT_LIMIT,
 
   setPanelOpen: (panelOpen) => set({ panelOpen }),
   togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
-  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
-
-  updateSettings: (partial) => {
-    const settings = saveAiSettings(partial)
-    set({
-      settings,
-      settingsOpen: !settings.apiKey,
-    })
+  setWindowRect: (partial) => {
+    const next = { ...get().windowRect, ...partial }
+    set({ windowRect: next })
+    saveAiWindowRect(next)
   },
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+  refreshQuota: () => set({ promptsLeft: getPromptsLeft() }),
 
   clearChat: () => set({ messages: [], error: null }),
 
   sendMessage: async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || get().busy) return
+
+    if (getPromptsLeft() <= 0) {
+      set({
+        promptsLeft: 0,
+        error: `Daily limit reached — ${DAILY_PROMPT_LIMIT} prompts per day. Resets tomorrow.`,
+      })
+      return
+    }
 
     const userMsg: UiChatMessage = {
       id: msgId(),
@@ -61,6 +82,9 @@ export const useAiStore = create<AiState>((set, get) => ({
       busy: true,
       error: null,
     })
+
+    // Count this prompt (mirrors the server, which counts on attempt).
+    set({ promptsLeft: consumePrompt() })
 
     try {
       const history = historyFromUi(get().messages.slice(0, -1))
@@ -117,6 +141,11 @@ export const useAiStore = create<AiState>((set, get) => ({
       })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      // If the server rejected due to limits, reflect that locally.
+      if (/limit reached|too many requests/i.test(message)) {
+        exhaustPrompts()
+        set({ promptsLeft: 0 })
+      }
       set({
         busy: false,
         error: message,

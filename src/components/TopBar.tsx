@@ -1,11 +1,44 @@
 import { useState } from 'react'
-import { FilesIcon } from './icons'
+import { CheckIcon, FilesIcon, ShareIcon } from './icons'
+import { Button, IconButton } from './ui'
 
 interface TopBarProps {
   title: string
   onTitleChange?: (title: string) => void
   onOpenDiagrams?: () => void
   rightSlot?: React.ReactNode
+}
+
+/**
+ * Copies the current diagram link to the clipboard and shows a transient
+ * "Copied" confirmation. No backend sharing exists yet, so this shares the URL.
+ */
+function ShareButton() {
+  const [copied, setCopied] = useState(false)
+
+  const onShare = async () => {
+    try {
+      await navigator.clipboard?.writeText(window.location.href)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      // Clipboard unavailable (e.g. insecure context) — silently ignore.
+    }
+  }
+
+  return (
+    <Button
+      variant="primary"
+      className="border border-white/10 bg-gradient-to-b from-[#7c78ea] to-[#5b57d1] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_20px_-6px_rgba(105,101,219,0.7)]"
+      onClick={onShare}
+      leadingIcon={
+        copied ? <CheckIcon width={15} height={15} /> : <ShareIcon width={15} height={15} />
+      }
+      aria-live="polite"
+    >
+      {copied ? 'Copied' : 'Share'}
+    </Button>
+  )
 }
 
 /**
@@ -24,20 +57,21 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
   }
 
   return (
-    <header data-testid="top-bar" className="pointer-events-none absolute inset-x-0 top-0 z-30">
+    <header data-testid="top-bar" className="pointer-events-none absolute inset-x-0 top-0 z-chrome">
       {/* Top-left menu */}
-      <div className="pointer-events-auto absolute left-3 top-3">
-        {onOpenDiagrams && (
-          <button
-            aria-label="My diagrams"
-            title="My diagrams"
+      {onOpenDiagrams && (
+        <div className="pointer-events-auto absolute left-3 top-3">
+          <IconButton
+            label="My diagrams"
+            variant="secondary"
+            className="shadow-chrome"
+            tooltipSide="right"
             onClick={onOpenDiagrams}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-surface/95 text-ink-dim shadow-toolbar backdrop-blur-md hover:bg-surface-raised hover:text-ink"
           >
             <FilesIcon width={18} height={18} />
-          </button>
-        )}
-      </div>
+          </IconButton>
+        </div>
+      )}
 
       {/* Top-right actions */}
       <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-2">
@@ -45,7 +79,7 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
           <input
             autoFocus
             aria-label="Diagram title"
-            className="rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-sm text-ink outline-none ring-1 ring-brand/50 backdrop-blur-md"
+            className="focus-ring h-8 rounded-lg border border-white/10 bg-surface/95 px-2.5 text-[13px] text-ink shadow-chrome outline-none ring-1 ring-brand/50 backdrop-blur-md"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
@@ -58,24 +92,20 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
             }}
           />
         ) : (
-          <button
-            className="max-w-[12rem] truncate rounded-lg border border-white/10 bg-surface/95 px-2.5 py-1.5 text-sm text-ink-dim shadow-toolbar backdrop-blur-md hover:text-ink"
+          <Button
+            variant="secondary"
+            className="max-w-[12rem] shadow-chrome"
+            title="Rename diagram"
             onClick={() => {
               setDraft(title)
               setEditing(true)
             }}
-            title="Rename diagram"
           >
-            {title}
-          </button>
+            <span className="truncate">{title}</span>
+          </Button>
         )}
         {rightSlot}
-        <button
-          type="button"
-          className="rounded-lg bg-brand px-3.5 py-1.5 text-sm font-medium text-white shadow-toolbar hover:bg-brand-hover"
-        >
-          Share
-        </button>
+        <ShareButton />
       </div>
     </header>
   )
