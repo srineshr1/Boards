@@ -18,7 +18,7 @@ export function AiSettingsForm() {
       <div className="flex items-center justify-between rounded-lg bg-surface-raised px-3 py-2 text-[11px] ring-1 ring-white/10">
         <span className="text-ink-dim">Prompts left today</span>
         <span className="tabular-nums text-ink" data-testid="ai-prompts-left">
-          {promptsLeft} / {promptLimit}
+          {Number.isFinite(promptLimit) ? `${promptsLeft} / ${promptLimit}` : 'Off (testing)'}
         </span>
       </div>
       <p className="text-[10px] text-ink-faint">

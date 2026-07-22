@@ -6,7 +6,7 @@ import type { AiSettings } from './types'
  * guardrails. These values are effectively constant; there is nothing for the
  * user to configure.
  */
-export const MANAGED_MODEL = 'llama-3.1-8b-instant'
+export const MANAGED_MODEL = 'llama-3.3-70b-versatile'
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   apiKey: '',

@@ -62,6 +62,139 @@ export function applyAutoLayout(nodes: DiagramNodeSpec[]): DiagramNodeSpec[] {
   })
 }
 
+// ---- Semantic auto-layout -------------------------------------------------
+
+const LAYOUT = {
+  actorW: 72,
+  actorH: 112,
+  actorGap: 48,
+  actorX: 40,
+  ucW: 180,
+  ucH: 96,
+  ucGapX: 44,
+  ucGapY: 44,
+  pad: 48,
+  titleSpace: 44,
+  boundaryGap: 150,
+  classW: 210,
+  classGapX: 90,
+  classGapY: 80,
+} as const
+
+type Pos = { x: number; y: number; width?: number; height?: number }
+
+function estClassHeight(n: DiagramNodeSpec): number {
+  const attrs = n.attributes?.length ?? 1
+  const methods = n.methods?.length ?? 1
+  return 64 + (attrs + methods) * 26 + 16
+}
+
+/** Actors in a left column, a boundary sized to wrap the use-case grid. */
+function layoutUseCase(nodes: DiagramNodeSpec[]): Map<string, Pos> {
+  const L = LAYOUT
+  const pos = new Map<string, Pos>()
+  const actors = nodes.filter((n) => n.kind === 'actor')
+  const useCases = nodes.filter((n) => n.kind === 'usecase')
+  const boundaries = nodes.filter((n) => n.kind === 'boundary')
+  const others = nodes.filter(
+    (n) => !['actor', 'usecase', 'boundary'].includes(n.kind),
+  )
+
+  const cols = useCases.length <= 3 ? 1 : useCases.length <= 8 ? 2 : 3
+  const rows = Math.max(1, Math.ceil(useCases.length / cols))
+  const interiorW = cols * L.ucW + (cols - 1) * L.ucGapX
+  const interiorH = rows * L.ucH + (rows - 1) * L.ucGapY
+
+  const boundaryX = L.actorX + L.actorW + L.boundaryGap
+  const boundaryY = 40
+  const boundaryW = interiorW + L.pad * 2
+  const boundaryH = interiorH + L.pad * 2 + L.titleSpace
+
+  boundaries.forEach((b, i) => {
+    pos.set(b.id, {
+      x: i === 0 ? boundaryX : boundaryX + boundaryW + 80,
+      y: boundaryY,
+      width: boundaryW,
+      height: boundaryH,
+    })
+  })
+
+  const ucStartX = boundaryX + L.pad
+  const ucStartY = boundaryY + L.titleSpace + L.pad
+  useCases.forEach((u, i) => {
+    pos.set(u.id, {
+      x: ucStartX + (i % cols) * (L.ucW + L.ucGapX),
+      y: ucStartY + Math.floor(i / cols) * (L.ucH + L.ucGapY),
+      width: L.ucW,
+      height: L.ucH,
+    })
+  })
+
+  // Actors: left column, vertically centered against the boundary block.
+  const blockH = boundaries.length ? boundaryH : interiorH + L.titleSpace + L.pad * 2
+  const totalActorsH =
+    actors.length * L.actorH + Math.max(0, actors.length - 1) * L.actorGap
+  const startY = Math.max(40, boundaryY + (blockH - totalActorsH) / 2)
+  actors.forEach((a, i) => {
+    pos.set(a.id, {
+      x: L.actorX,
+      y: startY + i * (L.actorH + L.actorGap),
+      width: L.actorW,
+      height: L.actorH,
+    })
+  })
+
+  const bottom = Math.max(boundaryY + blockH, startY + totalActorsH) + 80
+  others.forEach((o, i) => pos.set(o.id, { x: L.actorX + i * 220, y: bottom }))
+  return pos
+}
+
+/** Classes in a grid with generous, overlap-free spacing. */
+function layoutClasses(nodes: DiagramNodeSpec[]): Map<string, Pos> {
+  const L = LAYOUT
+  const pos = new Map<string, Pos>()
+  const classes = nodes.filter((n) => n.kind === 'classNode')
+  const others = nodes.filter((n) => n.kind !== 'classNode')
+  const n = classes.length
+  const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
+
+  let rowY = 40
+  let rowMaxH = 0
+  classes.forEach((c, i) => {
+    const col = i % cols
+    if (col === 0 && i > 0) {
+      rowY += rowMaxH + L.classGapY
+      rowMaxH = 0
+    }
+    pos.set(c.id, { x: 40 + col * (L.classW + L.classGapX), y: rowY, width: L.classW })
+    rowMaxH = Math.max(rowMaxH, estClassHeight(c))
+  })
+
+  const bottom = rowY + rowMaxH + 80
+  others.forEach((o, i) => pos.set(o.id, { x: 40 + i * 220, y: bottom }))
+  return pos
+}
+
+/**
+ * Own the geometry for whole diagrams. The model chooses the nodes/edges; the
+ * app decides positions so the result is always clean. Falls back to a grid
+ * for freeform-only diagrams.
+ */
+export function layoutDiagram(nodes: DiagramNodeSpec[]): DiagramNodeSpec[] {
+  const has = (k: string) => nodes.some((n) => n.kind === k)
+  const isUseCase = has('actor') || has('usecase') || has('boundary')
+  const isClass = !isUseCase && has('classNode')
+
+  if (!isUseCase && !isClass) return applyAutoLayout(nodes)
+
+  const pos = isUseCase ? layoutUseCase(nodes) : layoutClasses(nodes)
+  return nodes.map((n) => {
+    const p = pos.get(n.id)
+    if (!p) return n
+    return { ...n, x: p.x, y: p.y, width: p.width ?? n.width, height: p.height ?? n.height }
+  })
+}
+
 export function buildNode(spec: DiagramNodeSpec): AppNode {
   const id = spec.id
   const x = spec.x ?? 100
@@ -193,7 +326,7 @@ export function buildDiagram(args: CreateDiagramArgs): {
     throw new Error('create_diagram requires a nodes array')
   }
 
-  const laidOut = applyAutoLayout(args.nodes)
+  const laidOut = layoutDiagram(args.nodes)
   const ids = new Set<string>()
   for (const n of laidOut) {
     if (!n.id || typeof n.id !== 'string') {

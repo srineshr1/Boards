@@ -22,6 +22,10 @@ function makeConfig(overrides: Partial<AiProxyConfig> = {}): AiProxyConfig {
     maxCharsPerMessage: 6000,
     maxOutputTokens: 800,
     temperature: 0.3,
+    maxRetries: 2,
+    retryMaxWaitMs: 8000,
+    reasoningEffort: 'low',
+    disableRateLimits: false,
     ...overrides,
   }
 }
@@ -157,6 +161,22 @@ describe('createAiProxy — upstream shaping', () => {
     expect(sent.tools).toHaveLength(1)
     expect(res.headers['x-ai-prompts-remaining']).toBe('3') // 4 - 1
   })
+
+  it('sends reasoning_effort only for gpt-oss models', async () => {
+    const gpt = fakeFetch()
+    await createAiProxy(makeConfig({ model: 'openai/gpt-oss-20b', reasoningEffort: 'low' }), {
+      fetch: gpt.fn,
+      now: () => 0,
+    }).handle(post(userTurn))
+    expect(JSON.parse(gpt.calls[0].init.body).reasoning_effort).toBe('low')
+
+    const llama = fakeFetch()
+    await createAiProxy(makeConfig({ model: 'llama-3.1-8b-instant' }), {
+      fetch: llama.fn,
+      now: () => 0,
+    }).handle(post(userTurn))
+    expect(JSON.parse(llama.calls[0].init.body).reasoning_effort).toBeUndefined()
+  })
 })
 
 describe('createAiProxy — prompt + request budgets', () => {
@@ -214,5 +234,86 @@ describe('createAiProxy — prompt + request budgets', () => {
     expect((await proxy.handle(post(userTurn))).status).toBe(429)
     t += 24 * 60 * 60 * 1000 + 1000 // next day
     expect((await proxy.handle(post(userTurn))).status).toBe(200)
+  })
+
+  it('bypasses daily caps when disableRateLimits is set (testing)', async () => {
+    const config = makeConfig({ perIpDailyPrompts: 1, disableRateLimits: true })
+    const proxy = createAiProxy(config, { fetch: fakeFetch().fn, now: () => 0 })
+    for (let i = 0; i < 5; i++) {
+      expect((await proxy.handle(post(userTurn))).status).toBe(200)
+    }
+    // Input validation still applies even with limits disabled.
+    expect((await proxy.handle(post({ messages: [] }))).status).toBe(400)
+  })
+})
+
+describe('createAiProxy — upstream retry on transient rate limits', () => {
+  function queuedFetch(responses: Array<{ status: number; body: unknown }>) {
+    const calls = { count: 0 }
+    const fn = async () => {
+      const r = responses[Math.min(calls.count, responses.length - 1)]
+      calls.count += 1
+      return { status: r.status, json: async () => r.body }
+    }
+    return { fn, calls }
+  }
+
+  const tpm429 = {
+    status: 429,
+    body: {
+      error: {
+        message:
+          'Rate limit reached for model `llama-3.1-8b-instant` on tokens per minute (TPM): Limit 6000, Used 3495, Requested 2603. Please try again in 980ms.',
+      },
+    },
+  }
+  const ok200 = {
+    status: 200,
+    body: { choices: [{ message: { role: 'assistant', content: 'ok' } }] },
+  }
+  const rpd429 = {
+    status: 429,
+    body: {
+      error: {
+        message:
+          'Rate limit reached on requests per day (RPD): Limit 1000. Please try again in 3600s.',
+      },
+    },
+  }
+
+  it('retries a per-minute (TPM) 429 then succeeds', async () => {
+    const q = queuedFetch([tpm429, ok200])
+    const proxy = createAiProxy(makeConfig({ maxRetries: 2 }), {
+      fetch: q.fn,
+      now: () => 0,
+      sleep: async () => {},
+    })
+    const res = await proxy.handle(post(userTurn))
+    expect(res.status).toBe(200)
+    expect(q.calls.count).toBe(2)
+  })
+
+  it('does not retry a per-day 429', async () => {
+    const q = queuedFetch([rpd429, ok200])
+    const proxy = createAiProxy(makeConfig({ maxRetries: 2 }), {
+      fetch: q.fn,
+      now: () => 0,
+      sleep: async () => {},
+    })
+    const res = await proxy.handle(post(userTurn))
+    expect(res.status).toBe(429)
+    expect(q.calls.count).toBe(1)
+  })
+
+  it('gives up after maxRetries and returns the 429', async () => {
+    const q = queuedFetch([tpm429, tpm429, tpm429, tpm429])
+    const proxy = createAiProxy(makeConfig({ maxRetries: 1 }), {
+      fetch: q.fn,
+      now: () => 0,
+      sleep: async () => {},
+    })
+    const res = await proxy.handle(post(userTurn))
+    expect(res.status).toBe(429)
+    expect(q.calls.count).toBe(2) // 1 initial + 1 retry
   })
 })

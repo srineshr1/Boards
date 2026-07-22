@@ -5,6 +5,8 @@ import {
   RELATIONSHIP_STYLES,
   RELATIONSHIP_LABELS,
 } from './relationshipStyles'
+import { getFloatingEndpoints } from './floating'
+import type { InternalNode, Node } from '@xyflow/react'
 import type { RelationshipKind } from '../../types'
 
 const ALL: RelationshipKind[] = [
@@ -16,6 +18,39 @@ const ALL: RelationshipKind[] = [
   'aggregation',
   'composition',
 ]
+
+function mkNode(x: number, y: number, w: number, h: number): InternalNode<Node> {
+  return {
+    measured: { width: w, height: h },
+    internals: { positionAbsolute: { x, y } },
+  } as unknown as InternalNode<Node>
+}
+
+describe('getFloatingEndpoints', () => {
+  it('returns null until both nodes are measured', () => {
+    expect(getFloatingEndpoints(undefined, mkNode(0, 0, 100, 60))).toBeNull()
+    const unmeasured = { measured: {}, internals: { positionAbsolute: { x: 0, y: 0 } } } as unknown as InternalNode<Node>
+    expect(getFloatingEndpoints(unmeasured, mkNode(0, 0, 100, 60))).toBeNull()
+  })
+
+  it('attaches to the facing sides for horizontal separation', () => {
+    // source box [0..100], target box [400..500]; both centered at y=30.
+    const fp = getFloatingEndpoints(mkNode(0, 0, 100, 60), mkNode(400, 0, 100, 60))!
+    expect(fp).not.toBeNull()
+    expect(fp.sx).toBeGreaterThanOrEqual(90) // source right edge
+    expect(fp.tx).toBeLessThanOrEqual(410) // target left edge
+    expect(fp.sx).toBeLessThan(fp.tx)
+    expect(Math.round(fp.sy)).toBe(30)
+    expect(Math.round(fp.ty)).toBe(30)
+  })
+
+  it('attaches to top/bottom for vertical separation', () => {
+    const fp = getFloatingEndpoints(mkNode(0, 0, 100, 60), mkNode(0, 400, 100, 60))!
+    expect(fp.sy).toBeGreaterThanOrEqual(50) // source bottom edge
+    expect(fp.ty).toBeLessThanOrEqual(410) // target top edge
+    expect(fp.sy).toBeLessThan(fp.ty)
+  })
+})
 
 describe('relationship styles', () => {
   it('defines a style and label for every relationship kind', () => {

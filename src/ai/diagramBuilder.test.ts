@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyAutoLayout, buildDiagram, buildNode } from './diagramBuilder'
+import { applyAutoLayout, buildDiagram, buildNode, layoutDiagram } from './diagramBuilder'
 import { useDiagramStore } from '../store/diagramStore'
 
 beforeEach(() => {
@@ -50,6 +50,44 @@ describe('applyAutoLayout', () => {
     expect(nodes[1].x).toBeDefined()
     expect(nodes[2].x).toBe(500)
     expect(nodes[2].y).toBe(500)
+  })
+})
+
+describe('layoutDiagram', () => {
+  it('places actors left of a boundary that wraps the use cases', () => {
+    const out = layoutDiagram([
+      { id: 'User', kind: 'actor' },
+      { id: 'Sys', kind: 'boundary' },
+      { id: 'UC1', kind: 'usecase' },
+      { id: 'UC2', kind: 'usecase' },
+      { id: 'UC3', kind: 'usecase' },
+    ])
+    const by = (id: string) => out.find((n) => n.id === id)!
+    const actor = by('User')
+    const boundary = by('Sys')
+    const uc = by('UC1')
+
+    // Actor column is left of the system boundary.
+    expect(actor.x!).toBeLessThan(boundary.x!)
+    // Boundary has a real size.
+    expect(boundary.width!).toBeGreaterThan(0)
+    expect(boundary.height!).toBeGreaterThan(0)
+    // Use case sits fully inside the boundary box.
+    expect(uc.x!).toBeGreaterThanOrEqual(boundary.x!)
+    expect(uc.x! + (uc.width ?? 0)).toBeLessThanOrEqual(boundary.x! + boundary.width!)
+    expect(uc.y!).toBeGreaterThanOrEqual(boundary.y!)
+    expect(uc.y! + (uc.height ?? 0)).toBeLessThanOrEqual(boundary.y! + boundary.height!)
+  })
+
+  it('lays classes out on a multi-column grid', () => {
+    const out = layoutDiagram([
+      { id: 'A', kind: 'classNode' },
+      { id: 'B', kind: 'classNode' },
+      { id: 'C', kind: 'classNode' },
+    ])
+    const xs = out.map((n) => n.x!)
+    expect(new Set(xs).size).toBeGreaterThan(1) // more than one column
+    expect(out.every((n) => n.x != null && n.y != null)).toBe(true)
   })
 })
 

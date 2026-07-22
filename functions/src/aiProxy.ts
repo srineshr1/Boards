@@ -35,6 +35,13 @@ export interface AiProxyConfig {
   maxCharsPerMessage: number
   maxOutputTokens: number
   temperature: number
+  /** Auto-retry short-window (per-minute/second) upstream rate limits. */
+  maxRetries: number
+  retryMaxWaitMs: number
+  /** Reasoning effort for reasoning models (gpt-oss): low|medium|high. */
+  reasoningEffort: string
+  /** Testing kill-switch: when true, skip per-IP/global daily caps. Dev only. */
+  disableRateLimits: boolean
 }
 
 export const DEFAULT_LIMITS = {
@@ -45,8 +52,12 @@ export const DEFAULT_LIMITS = {
   maxBodyChars: 32 * 1024,
   maxMessages: 30,
   maxCharsPerMessage: 6000,
-  maxOutputTokens: 800,
+  // High enough that a full diagram's tool-call JSON (plus a little reasoning)
+  // never gets truncated — truncation makes the upstream reject the tool call.
+  maxOutputTokens: 2048,
   temperature: 0.3,
+  maxRetries: 2,
+  retryMaxWaitMs: 8000,
 } as const
 
 /** Minimal fetch shape so we depend on neither DOM nor Node fetch typings. */
@@ -58,6 +69,8 @@ export type FetchLike = (
 export interface ProxyDeps {
   fetch: FetchLike
   now: () => number
+  /** Optional sleep for retry backoff; defaults to setTimeout. */
+  sleep?: (ms: number) => Promise<void>
 }
 
 export interface ProxyRequest {
@@ -134,6 +147,10 @@ export function configFromEnv(env: Record<string, string | undefined>): AiProxyC
     maxCharsPerMessage: num(env.AI_MAX_CHARS_PER_MESSAGE, DEFAULT_LIMITS.maxCharsPerMessage),
     maxOutputTokens: num(env.AI_MAX_OUTPUT_TOKENS, DEFAULT_LIMITS.maxOutputTokens),
     temperature: num(env.AI_TEMPERATURE, DEFAULT_LIMITS.temperature),
+    maxRetries: num(env.AI_MAX_RETRIES, DEFAULT_LIMITS.maxRetries),
+    retryMaxWaitMs: num(env.AI_RETRY_MAX_WAIT_MS, DEFAULT_LIMITS.retryMaxWaitMs),
+    reasoningEffort: env.AI_REASONING_EFFORT ?? 'low',
+    disableRateLimits: /^(1|true|yes)$/i.test(env.AI_DISABLE_RATE_LIMITS ?? ''),
   }
 }
 
@@ -198,9 +215,38 @@ function validatePayload(body: unknown, config: AiProxyConfig): Validation {
   }
 }
 
+function extractUpstreamMessage(body: unknown): string {
+  const b = body as { error?: { message?: unknown }; message?: unknown } | null
+  if (b && typeof b === 'object') {
+    if (b.error && typeof b.error === 'object' && typeof b.error.message === 'string') {
+      return b.error.message
+    }
+    if (typeof b.message === 'string') return b.message
+  }
+  return ''
+}
+
+/** Parse an upstream "please try again in X ms/s" hint into milliseconds. */
+function parseRetryDelayMs(body: unknown): number | null {
+  const m = extractUpstreamMessage(body).match(/try again in\s+([\d.]+)\s*(ms|s)\b/i)
+  if (!m) return null
+  const value = parseFloat(m[1])
+  if (!Number.isFinite(value)) return null
+  return m[2].toLowerCase() === 's' ? Math.ceil(value * 1000) : Math.ceil(value)
+}
+
+/** True for short-window rate limits (per-minute/second) that a brief retry can clear. */
+function isTransientRateLimit(body: unknown): boolean {
+  const msg = extractUpstreamMessage(body).toLowerCase()
+  if (!msg.includes('rate limit')) return false
+  if (/per day|requests per day|tokens per day|\brpd\b|\btpd\b/.test(msg)) return false
+  return /per minute|per second|\btpm\b|\brpm\b|try again in/.test(msg)
+}
+
 export function createAiProxy(config: AiProxyConfig, deps: ProxyDeps) {
   const prompts = new DailyCounter(deps.now)
   const requests = new DailyCounter(deps.now)
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
 
   const promptHeaders = (remaining: number): Record<string, string> => ({
     'x-ai-prompts-remaining': String(Math.max(0, remaining)),
@@ -243,55 +289,64 @@ export function createAiProxy(config: AiProxyConfig, deps: ProxyDeps) {
 
     const isNewUserTurn = v.messages[v.messages.length - 1]?.role === 'user'
 
-    // Backstop across all upstream calls (tool-call rounds + raw abuse).
-    const reqPeek = requests.peek(req.ip)
-    if (
-      reqPeek.perKey >= config.perIpDailyRequests ||
-      reqPeek.global >= config.globalDailyRequests
-    ) {
-      const retry = Math.max(1, Math.ceil((requests.resetAt() - deps.now()) / 1000))
-      return json(429, { error: { message: 'Too many requests. Try again later.' } }, {
-        'retry-after': String(retry),
-      })
-    }
-
-    // Prompt budget — only fresh user turns count (tool-round continuations do not).
-    if (isNewUserTurn) {
-      const pPeek = prompts.peek(req.ip)
+    // Rate limits (skippable via AI_DISABLE_RATE_LIMITS for local testing).
+    let remaining = config.perIpDailyPrompts
+    if (!config.disableRateLimits) {
+      // Backstop across all upstream calls (tool-call rounds + raw abuse).
+      const reqPeek = requests.peek(req.ip)
       if (
-        pPeek.perKey >= config.perIpDailyPrompts ||
-        pPeek.global >= config.globalDailyPrompts
+        reqPeek.perKey >= config.perIpDailyRequests ||
+        reqPeek.global >= config.globalDailyRequests
       ) {
-        return json(
-          429,
-          {
-            error: {
-              message: `Daily prompt limit reached (${config.perIpDailyPrompts} per day). Resets tomorrow.`,
-            },
-          },
-          promptHeaders(0),
-        )
+        const retry = Math.max(1, Math.ceil((requests.resetAt() - deps.now()) / 1000))
+        return json(429, { error: { message: 'Too many requests. Try again later.' } }, {
+          'retry-after': String(retry),
+        })
       }
-    }
 
-    // Count before calling upstream so retries/races cannot exceed the budget.
-    requests.incr(req.ip)
-    if (isNewUserTurn) prompts.incr(req.ip)
-    const remaining = config.perIpDailyPrompts - prompts.peek(req.ip).perKey
+      // Prompt budget — only fresh user turns count (tool-round continuations do not).
+      if (isNewUserTurn) {
+        const pPeek = prompts.peek(req.ip)
+        if (
+          pPeek.perKey >= config.perIpDailyPrompts ||
+          pPeek.global >= config.globalDailyPrompts
+        ) {
+          return json(
+            429,
+            {
+              error: {
+                message: `Daily prompt limit reached (${config.perIpDailyPrompts} per day). Resets tomorrow.`,
+              },
+            },
+            promptHeaders(0),
+          )
+        }
+      }
+
+      // Count before calling upstream so retries/races cannot exceed the budget.
+      requests.incr(req.ip)
+      if (isNewUserTurn) prompts.incr(req.ip)
+      remaining = config.perIpDailyPrompts - prompts.peek(req.ip).perKey
+    }
 
     const payload = {
       model: config.model, // server-pinned; client value is ignored
       messages: v.messages,
       ...(v.tools ? { tools: v.tools } : {}),
       ...(v.tool_choice !== undefined ? { tool_choice: v.tool_choice } : {}),
+      // Reasoning models (gpt-oss) spend completion tokens on a reasoning trace;
+      // keep it short so the tool-call JSON isn't truncated. Only sent for
+      // models that support it to avoid upstream 400s on other models.
+      ...(/gpt-oss/i.test(config.model)
+        ? { reasoning_effort: config.reasoningEffort }
+        : {}),
       max_tokens: config.maxOutputTokens,
       temperature: config.temperature,
       stream: false,
     }
 
-    let upstream: { status: number; json: () => Promise<unknown> }
-    try {
-      upstream = await deps.fetch(config.upstreamUrl, {
+    const callUpstream = async (): Promise<{ status: number; body: unknown }> => {
+      const res = await deps.fetch(config.upstreamUrl, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -299,20 +354,35 @@ export function createAiProxy(config: AiProxyConfig, deps: ProxyDeps) {
         },
         body: JSON.stringify(payload),
       })
+      let body: unknown
+      try {
+        body = await res.json()
+      } catch {
+        body = { error: { message: `Upstream returned a non-JSON response (HTTP ${res.status}).` } }
+      }
+      return { status: res.status, body }
+    }
+
+    try {
+      let result = await callUpstream()
+      let attempt = 0
+      // Auto-retry short-window (per-minute/second) rate limits. The upstream
+      // tells us how long to wait; the wait is bounded so we never hang.
+      while (
+        result.status === 429 &&
+        attempt < config.maxRetries &&
+        isTransientRateLimit(result.body)
+      ) {
+        const delay = parseRetryDelayMs(result.body) ?? 1000
+        if (delay > config.retryMaxWaitMs) break
+        await sleep(Math.min(delay + 250, config.retryMaxWaitMs))
+        attempt += 1
+        result = await callUpstream()
+      }
+      return json(result.status, result.body, promptHeaders(remaining))
     } catch {
       return json(502, { error: { message: 'Upstream request failed.' } }, promptHeaders(remaining))
     }
-
-    let upstreamBody: unknown
-    try {
-      upstreamBody = await upstream.json()
-    } catch {
-      upstreamBody = {
-        error: { message: `Upstream returned a non-JSON response (HTTP ${upstream.status}).` },
-      }
-    }
-
-    return json(upstream.status, upstreamBody, promptHeaders(remaining))
   }
 
   return { handle }

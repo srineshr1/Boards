@@ -180,7 +180,9 @@ export function AiPanel({ open, onClose }: AiPanelProps) {
               </p>
             ) : (
               <p className="text-[11px] text-ink-faint">
-                {promptsLeft} of {promptLimit} free prompts left today.
+                {Number.isFinite(promptLimit)
+                  ? `${promptsLeft} of ${promptLimit} free prompts left today.`
+                  : 'Prompt limit disabled (testing mode).'}
               </p>
             )}
             <div className="space-y-1.5">
@@ -283,7 +285,7 @@ export function AiPanel({ open, onClose }: AiPanelProps) {
         <p className="mt-1.5 flex items-center justify-between text-[10px] text-ink-faint">
           <span>Enter to send · Shift+Enter for newline</span>
           <span className="tabular-nums" data-testid="ai-prompts-left">
-            {promptsLeft}/{promptLimit} left
+            {Number.isFinite(promptLimit) ? `${promptsLeft}/${promptLimit} left` : 'no limit'}
           </span>
         </p>
       </div>

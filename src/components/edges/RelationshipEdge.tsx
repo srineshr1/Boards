@@ -2,6 +2,7 @@ import { memo } from 'react'
 import {
   EdgeLabelRenderer,
   getStraightPath,
+  useInternalNode,
   useReactFlow,
   type EdgeProps,
 } from '@xyflow/react'
@@ -9,6 +10,7 @@ import type { EdgeData } from '../../types'
 import { useDiagramStore } from '../../store/diagramStore'
 import { EX } from '../../lib/roughTheme'
 import { RELATIONSHIP_STYLES, type MarkerShape } from './relationshipStyles'
+import { getFloatingEndpoints } from './floating'
 import { InlineEdit } from '../nodes/InlineEdit'
 
 function Marker({
@@ -55,6 +57,8 @@ function Marker({
 
 function RelationshipEdgeComponent({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -65,15 +69,25 @@ function RelationshipEdgeComponent({
   const d = (data ?? {}) as EdgeData
   const updateEdgeData = useDiagramStore((s) => s.updateEdgeData)
   const { setEdges } = useReactFlow()
+  const sourceNode = useInternalNode(source)
+  const targetNode = useInternalNode(target)
 
   const style = RELATIONSHIP_STYLES[d.relationship ?? 'association']
   const color = d.color || style.defaultColor || EX.stroke
 
+  // Floating endpoints: attach to the nearest side of each node rather than a
+  // fixed handle, so edges never all converge on the node tops.
+  const fp = getFloatingEndpoints(sourceNode, targetNode)
+  const sx = fp?.sx ?? sourceX
+  const sy = fp?.sy ?? sourceY
+  const tx = fp?.tx ?? targetX
+  const ty = fp?.ty ?? targetY
+
   const [path, labelX, labelY] = getStraightPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
+    sourceX: sx,
+    sourceY: sy,
+    targetX: tx,
+    targetY: ty,
   })
 
   const startId = `ms-${id}`
@@ -104,7 +118,7 @@ function RelationshipEdgeComponent({
           <div
             className="nodrag nopan absolute font-hand text-[11px] text-ink-dim"
             style={{
-              transform: `translate(-50%, -50%) translate(${sourceX}px, ${sourceY - 12}px)`,
+              transform: `translate(-50%, -50%) translate(${sx}px, ${sy - 12}px)`,
               pointerEvents: 'none',
             }}
           >
@@ -115,7 +129,7 @@ function RelationshipEdgeComponent({
           <div
             className="nodrag nopan absolute font-hand text-[11px] text-ink-dim"
             style={{
-              transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - 12}px)`,
+              transform: `translate(-50%, -50%) translate(${tx}px, ${ty - 12}px)`,
               pointerEvents: 'none',
             }}
           >

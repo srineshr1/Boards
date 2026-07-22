@@ -141,8 +141,9 @@ export const useAiStore = create<AiState>((set, get) => ({
       })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      // If the server rejected due to limits, reflect that locally.
-      if (/limit reached|too many requests/i.test(message)) {
+      // Only our proxy's daily cap should zero the local quota — NOT a Groq
+      // per-minute (TPM) rate limit, which is transient.
+      if (/daily prompt limit reached/i.test(message)) {
         exhaustPrompts()
         set({ promptsLeft: 0 })
       }
