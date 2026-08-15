@@ -85,6 +85,18 @@ describe('createNode factory', () => {
   })
 })
 
+describe('isDragCreate', () => {
+  it('treats tiny pointer jitter as a click', async () => {
+    const { isDragCreate } = await import('./nodeFactory')
+    expect(isDragCreate({ x: 10, y: 10 }, { x: 14, y: 12 })).toBe(false)
+  })
+
+  it('treats a 6px screen move as a drag', async () => {
+    const { isDragCreate } = await import('./nodeFactory')
+    expect(isDragCreate({ x: 10, y: 10 }, { x: 16, y: 10 })).toBe(true)
+  })
+})
+
 describe('normalizeRect', () => {
   it('normalizes drag in any direction', async () => {
     const { normalizeRect } = await import('./nodeFactory')
@@ -115,6 +127,27 @@ describe('diagram store node ops', () => {
     expect(
       (useDiagramStore.getState().nodes[0].data as { text: string }).text,
     ).toBe('Hello')
+  })
+
+  it('selects a newly added node and deselects the previous one', () => {
+    const a = createNode('shape', { x: 0, y: 0 })!
+    const b = createNode('shape', { x: 40, y: 40 })!
+    const store = useDiagramStore.getState()
+    store.addNode(a)
+    expect(useDiagramStore.getState().nodes[0].selected).toBe(true)
+    expect(useDiagramStore.getState().selectedId).toBe(a.id)
+
+    store.addNode(b)
+    const nodes = useDiagramStore.getState().nodes
+    expect(nodes[0].selected).toBe(false)
+    expect(nodes[1].selected).toBe(true)
+    expect(useDiagramStore.getState().selectedId).toBe(b.id)
+  })
+
+  it('gives click-placed shapes a compact default size', () => {
+    const n = createNode('shape', { x: 0, y: 0 })!
+    expect(n.width).toBe(160)
+    expect(n.height).toBe(90)
   })
 
   it('removes a node and its connected edges', () => {

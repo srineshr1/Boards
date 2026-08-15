@@ -9,12 +9,12 @@ export type TooltipSide = 'top' | 'bottom' | 'left' | 'right'
  * zero on hover/focus for a subtle motion (disabled under reduced-motion).
  */
 const sidePos: Record<TooltipSide, string> = {
-  top: 'bottom-full left-1/2 mb-2 -translate-x-1/2 translate-y-1 group-hover/tt:translate-y-0 group-focus-within/tt:translate-y-0',
+  top: 'bottom-full left-1/2 mb-2 -translate-x-1/2 translate-y-1 group-hover/tt:translate-y-0',
   bottom:
-    'top-full left-1/2 mt-2 -translate-x-1/2 -translate-y-1 group-hover/tt:translate-y-0 group-focus-within/tt:translate-y-0',
-  left: 'right-full top-1/2 mr-2 -translate-y-1/2 translate-x-1 group-hover/tt:translate-x-0 group-focus-within/tt:translate-x-0',
+    'top-full left-1/2 mt-2 -translate-x-1/2 -translate-y-1 group-hover/tt:translate-y-0',
+  left: 'right-full top-1/2 mr-2 -translate-y-1/2 translate-x-1 group-hover/tt:translate-x-0',
   right:
-    'left-full top-1/2 ml-2 -translate-y-1/2 -translate-x-1 group-hover/tt:translate-x-0 group-focus-within/tt:translate-x-0',
+    'left-full top-1/2 ml-2 -translate-y-1/2 -translate-x-1 group-hover/tt:translate-x-0',
 }
 
 export interface TooltipProps {
@@ -40,7 +40,7 @@ export function Tooltip({ label, shortcut, side = 'top', children }: TooltipProp
         aria-hidden
         className={cx(
           'pointer-events-none absolute z-overlay flex items-center gap-1.5 whitespace-nowrap rounded-md bg-surface-raised px-2 py-1 text-[11px] font-medium text-ink shadow-overlay ring-1 ring-white/10',
-          'opacity-0 transition duration-150 ease-out-soft group-hover/tt:opacity-100 group-focus-within/tt:opacity-100',
+          'opacity-0 transition duration-150 ease-out-soft group-hover/tt:opacity-100',
           sidePos[side],
         )}
       >

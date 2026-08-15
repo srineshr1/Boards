@@ -29,14 +29,15 @@ function ShareButton() {
   return (
     <Button
       variant="primary"
-      className="border border-white/10 bg-gradient-to-b from-[#7c78ea] to-[#5b57d1] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_20px_-6px_rgba(105,101,219,0.7)]"
+      className="border border-white/10 bg-gradient-to-b from-[#7c78ea] to-[#5b57d1] px-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_20px_-6px_rgba(105,101,219,0.7)] sm:px-3"
       onClick={onShare}
+      aria-label={copied ? 'Copied' : 'Share'}
       leadingIcon={
         copied ? <CheckIcon width={15} height={15} /> : <ShareIcon width={15} height={15} />
       }
       aria-live="polite"
     >
-      {copied ? 'Copied' : 'Share'}
+      <span className="hidden sm:inline">{copied ? 'Copied' : 'Share'}</span>
     </Button>
   )
 }
@@ -94,7 +95,7 @@ export function TopBar({ title, onTitleChange, onOpenDiagrams, rightSlot }: TopB
         ) : (
           <Button
             variant="secondary"
-            className="max-w-[12rem] shadow-chrome"
+            className="hidden max-w-[12rem] shadow-chrome sm:inline-flex"
             title="Rename diagram"
             onClick={() => {
               setDraft(title)

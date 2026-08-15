@@ -18,6 +18,7 @@ describe('SelectionPanel text style', () => {
     render(<SelectionPanel />)
 
     expect(screen.getByTestId('selection-panel')).toBeInTheDocument()
+    expect(screen.getByText('Rectangle')).toBeInTheDocument()
     expect(screen.getByLabelText('Text alignment')).toBeInTheDocument()
     expect(screen.getByLabelText('Vertical alignment')).toBeInTheDocument()
     expect(screen.getByTestId('font-size-value')).toHaveTextContent('16')

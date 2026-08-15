@@ -4,6 +4,7 @@ import type {
   AppNode,
   EdgeData,
   RelationshipKind,
+  ShapeNodeData,
   TextAlign,
   VerticalAlign,
 } from '../types'
@@ -68,6 +69,25 @@ const V_ALIGN: { id: VerticalAlign; label: string; Icon: Icon }[] = [
   { id: 'bottom', label: 'Align bottom', Icon: AlignBottomIcon },
 ]
 
+const NODE_TITLES: Record<string, string> = {
+  text: 'Text',
+  sticky: 'Sticky note',
+  actor: 'Actor',
+  usecase: 'Use case',
+  boundary: 'Boundary',
+  classNode: 'Class',
+}
+
+function nodeTitle(n: AppNode): string {
+  if (n.type === 'shape') {
+    const shape = (n.data as ShapeNodeData).shape
+    if (shape === 'ellipse') return 'Ellipse'
+    if (shape === 'diamond') return 'Diamond'
+    return 'Rectangle'
+  }
+  return NODE_TITLES[n.type ?? ''] ?? 'Node'
+}
+
 function nodeHasColor(n: AppNode): boolean {
   return ['shape', 'usecase', 'sticky', 'classNode'].includes(n.type ?? '')
 }
@@ -126,7 +146,7 @@ function Swatches({
   onPick: (color: string) => void
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="grid grid-cols-8 gap-1.5">
       {SWATCHES.map((c) => {
         const selected = value?.toLowerCase() === c.toLowerCase()
         return (
@@ -180,12 +200,16 @@ export function SelectionPanel() {
   return (
     <Panel
       data-testid="selection-panel"
-      className={cx('absolute right-3 top-16 z-chrome w-60 animate-fade-in p-3 text-sm')}
+      className={cx(
+        'absolute z-chrome animate-fade-in p-2.5 text-sm sm:p-3',
+        'bottom-16 left-3 right-3 max-h-[32vh] overflow-y-auto',
+        'sm:bottom-auto sm:left-auto sm:right-3 sm:top-16 sm:w-60 sm:max-h-none',
+      )}
     >
       {selNode && (
-        <div className="space-y-3">
+        <div className="space-y-2 sm:space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-dim">
-            {selNode.type} node
+            {nodeTitle(selNode)}
           </h3>
 
           {nodeHasTextStyle(selNode) && textStyle && (

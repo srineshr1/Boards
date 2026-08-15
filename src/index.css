@@ -41,6 +41,14 @@ body {
   overflow: hidden;
 }
 
+/* Hide scrollbars on overflowing chrome (toolbar). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Thin dark scrollbars */
 *::-webkit-scrollbar {
   width: 8px;

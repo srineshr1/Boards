@@ -116,9 +116,10 @@ export function ExportMenu() {
       <Button
         ref={triggerRef}
         variant="secondary"
-        className="shadow-chrome"
+        className="shadow-chrome px-2 sm:px-3"
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="Export & import"
         title="Export & import"
         onClick={() => setOpen((o) => !o)}
         leadingIcon={<ExportIcon width={15} height={15} />}
@@ -126,11 +127,11 @@ export function ExportMenu() {
           <ChevronDownIcon
             width={14}
             height={14}
-            className={cx('transition-transform duration-150', open && 'rotate-180')}
+            className={cx('hidden transition-transform duration-150 sm:block', open && 'rotate-180')}
           />
         }
       >
-        Export
+        <span className="hidden sm:inline">Export</span>
       </Button>
 
       {open && (

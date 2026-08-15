@@ -7,7 +7,7 @@ import { Divider, IconButton, Panel, Tooltip } from './ui'
  * Bottom-left zoom + history — matches Excalidraw's docked controls.
  */
 export function ZoomControl() {
-  const { zoomIn, zoomOut, zoomTo } = useReactFlow()
+  const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow()
   const zoom = useStore((s) => s.transform[2])
   const pct = Math.round(zoom * 100)
 
@@ -30,11 +30,15 @@ export function ZoomControl() {
         <MinusIcon width={15} height={15} />
       </IconButton>
 
-      <Tooltip label="Reset to 100%">
+      <Tooltip label="Click: 100% · double-click: fit">
         <button
           type="button"
           aria-label="Reset zoom"
           onClick={() => zoomTo(1, { duration: 150 })}
+          onDoubleClick={(e) => {
+            e.preventDefault()
+            void fitView({ padding: 0.2, duration: 180, maxZoom: 1 })
+          }}
           className="focus-ring flex h-7 min-w-[3.25rem] items-center justify-center rounded-lg px-1.5 text-center text-[13px] font-medium tabular-nums text-ink-dim transition-colors duration-150 ease-out-soft hover:bg-white/5 hover:text-ink"
         >
           {pct}%

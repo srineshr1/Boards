@@ -54,6 +54,39 @@ describe('getFloatingEndpoints', () => {
     expect(fp.sourcePos).toBe(Position.Bottom)
     expect(fp.targetPos).toBe(Position.Top)
   })
+
+  it('hugs the ellipse outline (not the bounding box) for circle nodes', () => {
+    // Diagonal separation: a rectangle endpoint would sit on a corner, but an
+    // ellipse endpoint must lie on the outline: ((x-cx)/a)^2 + ((y-cy)/b)^2 = 1.
+    const a = mkNode(0, 0, 100, 100) // center (50,50), r=50
+    const b = mkNode(200, 200, 100, 100) // center (250,250)
+    const rectFp = getFloatingEndpoints(a, b, { sourceShape: 'rect' })!
+    const ellFp = getFloatingEndpoints(a, b, { sourceShape: 'ellipse' })!
+
+    // Rect endpoint lands on the corner (50,50)+(50,50) => (100,100).
+    expect(Math.round(rectFp.sx)).toBe(100)
+    expect(Math.round(rectFp.sy)).toBe(100)
+
+    // Ellipse endpoint lies on the circle of radius 50 around (50,50).
+    const dx = ellFp.sx - 50
+    const dy = ellFp.sy - 50
+    expect(Math.round(Math.hypot(dx, dy))).toBe(50)
+    // ...and is pulled inside the bounding-box corner.
+    expect(ellFp.sx).toBeLessThan(100)
+    expect(ellFp.sy).toBeLessThan(100)
+  })
+
+  it('aims endpoints at the via waypoint when provided', () => {
+    // Two boxes side by side; a waypoint far below should pull both endpoints
+    // toward the bottom of their nodes rather than the facing sides.
+    const src = mkNode(0, 0, 100, 60) // center (50,30)
+    const tgt = mkNode(200, 0, 100, 60) // center (250,30)
+    const fp = getFloatingEndpoints(src, tgt, { via: { x: 150, y: 400 } })!
+    expect(fp.sy).toBeGreaterThan(30) // pulled downward
+    expect(fp.ty).toBeGreaterThan(30)
+    expect(fp.sourcePos).toBe(Position.Bottom)
+    expect(fp.targetPos).toBe(Position.Bottom)
+  })
 })
 
 describe('relationship styles', () => {
@@ -104,5 +137,24 @@ describe('connect action', () => {
     const id = useDiagramStore.getState().edges[0].id
     useDiagramStore.getState().updateEdgeData(id, { label: '1..*' })
     expect(useDiagramStore.getState().edges[0].data?.label).toBe('1..*')
+  })
+
+  it('sets and clears the midpoint bend without pushing undo history', () => {
+    const a = createNode('shape', { x: 0, y: 0 })!
+    const b = createNode('shape', { x: 100, y: 100 })!
+    const store = useDiagramStore.getState()
+    store.addNode(a)
+    store.addNode(b)
+    store.connect({ source: a.id, target: b.id, sourceHandle: null, targetHandle: null }, 'association')
+    const id = useDiagramStore.getState().edges[0].id
+
+    const historyBefore = useDiagramStore.getState().past.length
+    useDiagramStore.getState().setEdgeMidpoint(id, { x: 20, y: -30 })
+    expect(useDiagramStore.getState().edges[0].data?.midpointOffset).toEqual({ x: 20, y: -30 })
+    // Live drag updates must not grow the undo stack (commit happens once, elsewhere).
+    expect(useDiagramStore.getState().past.length).toBe(historyBefore)
+
+    useDiagramStore.getState().setEdgeMidpoint(id, null)
+    expect(useDiagramStore.getState().edges[0].data?.midpointOffset).toBeUndefined()
   })
 })

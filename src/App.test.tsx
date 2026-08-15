@@ -19,6 +19,12 @@ describe('App shell', () => {
     expect(screen.getByTestId('canvas')).toBeInTheDocument()
   })
 
+  it('shows an empty-canvas hint instead of filling the board', () => {
+    render(<App />)
+    expect(screen.getByTestId('empty-hint')).toBeInTheDocument()
+    expect(screen.getByText(/Pick a tool, then click or drag to place/i)).toBeInTheDocument()
+  })
+
   it('renders the zoom control with a percentage', () => {
     render(<App />)
     const zoom = screen.getByTestId('zoom-control')

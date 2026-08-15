@@ -83,6 +83,12 @@ export interface EdgeData {
   color: string
   sourceMultiplicity?: string
   targetMultiplicity?: string
+  /**
+   * User-controlled bend for the edge, stored as an offset (in flow units)
+   * from the midpoint of the two node centers. When present the edge routes
+   * through this point so its path can be shaped by dragging the middle.
+   */
+  midpointOffset?: { x: number; y: number }
   [key: string]: unknown
 }
 

@@ -6,29 +6,32 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useStore,
   type Connection,
   type OnSelectionChangeParams,
   type XYPosition,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useDiagramStore } from '../store/diagramStore'
+import { useDiagramManager } from '../store/diagramManager'
 import { useToolStore, type ToolId } from '../store/toolStore'
 import {
   createNode,
   DEFAULT_SIZES,
   DRAG_CREATE_TOOLS,
+  isDragCreate,
   normalizeRect,
 } from '../nodeFactory'
 import { nodeTypes } from './nodes'
 import { edgeTypes } from './edges'
 import { ZoomControl } from './ZoomControl'
 import { ConnectorPalette } from './ConnectorPalette'
+import { ShapePalette } from './ShapePalette'
 import { SelectionPanel } from './SelectionPanel'
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts'
 import { EX } from '../lib/roughTheme'
 import { SketchShape, type SketchKind } from './sketch/SketchShape'
-
-const MIN_DRAG_PX = 6
+import { Kbd } from './ui'
 
 interface DraftCreate {
   tool: ToolId
@@ -58,11 +61,30 @@ function CanvasInner() {
   const connectorKind = useToolStore((s) => s.connectorKind)
   const resetTool = useToolStore((s) => s.resetTool)
 
-  const { screenToFlowPosition, flowToScreenPosition } = useReactFlow()
+  const { screenToFlowPosition, flowToScreenPosition, fitView, setViewport } = useReactFlow()
+  const zoom = useStore((s) => s.transform[2])
+  const diagramReady = useDiagramManager((s) => s.ready)
+  const currentId = useDiagramManager((s) => s.currentId)
   const [draft, setDraft] = useState<DraftCreate | null>(null)
+  const [hover, setHover] = useState<XYPosition | null>(null)
   const draftRef = useRef<DraftCreate | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   draftRef.current = draft
+
+  // Fit existing diagrams once they load. Never zoom past 100% — a single
+  // new shape must stay at its real size instead of filling the viewport.
+  useEffect(() => {
+    if (!diagramReady) return
+    const count = useDiagramStore.getState().nodes.length
+    const timer = window.setTimeout(() => {
+      if (count > 0) {
+        void fitView({ padding: 0.2, duration: 180, maxZoom: 1 })
+      } else {
+        void setViewport({ x: 0, y: 0, zoom: 1 })
+      }
+    }, 40)
+    return () => window.clearTimeout(timer)
+  }, [diagramReady, currentId, fitView, setViewport])
 
   const handleConnect = useCallback(
     (connection: Connection) => {
@@ -82,7 +104,10 @@ function CanvasInner() {
   const finishDraft = useCallback(
     (d: DraftCreate) => {
       const rect = normalizeRect(d.start, d.current)
-      const dragged = rect.width >= MIN_DRAG_PX || rect.height >= MIN_DRAG_PX
+      const dragged = isDragCreate(
+        flowToScreenPosition(d.start),
+        flowToScreenPosition(d.current),
+      )
       const defaults = DEFAULT_SIZES[d.tool]
 
       if (dragged) {
@@ -111,7 +136,7 @@ function CanvasInner() {
         }
       }
     },
-    [addNode, resetTool, shapeKind],
+    [addNode, resetTool, shapeKind, flowToScreenPosition],
   )
 
   // Window listeners while rubber-banding so drag works outside the pane.
@@ -168,6 +193,19 @@ function CanvasInner() {
   const isCreating =
     activeTool !== 'select' && activeTool !== 'pan' && activeTool !== 'connector'
 
+  const onHoverMove = useCallback(
+    (event: React.PointerEvent) => {
+      if (!isCreating || draft) {
+        if (hover) setHover(null)
+        return
+      }
+      const bounds = containerRef.current?.getBoundingClientRect()
+      if (!bounds) return
+      setHover({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+    },
+    [isCreating, draft, hover],
+  )
+
   // Rubber band in container-local coords (flow → screen → offset by canvas origin)
   let previewScreen: { left: number; top: number; width: number; height: number } | null =
     null
@@ -187,12 +225,25 @@ function CanvasInner() {
     }
   }
 
+  const ghostSize = DEFAULT_SIZES[activeTool]
+  const ghostScreen =
+    isCreating && !draft && hover && ghostSize
+      ? {
+          left: hover.x - (ghostSize.w * zoom) / 2,
+          top: hover.y - (ghostSize.h * zoom) / 2,
+          width: ghostSize.w * zoom,
+          height: ghostSize.h * zoom,
+        }
+      : null
+
   return (
     <div
       ref={containerRef}
       className="canvas-surface relative h-full w-full"
       data-testid="canvas"
       style={{ cursor: isCreating || draft ? 'crosshair' : undefined }}
+      onPointerMove={onHoverMove}
+      onPointerLeave={() => setHover(null)}
     >
       <ReactFlow
         nodes={nodes}
@@ -220,8 +271,9 @@ function CanvasInner() {
         selectionOnDrag={activeTool === 'select' && !draft}
         minZoom={0.1}
         maxZoom={4}
+        zoomOnDoubleClick={false}
+        defaultViewport={{ x: 0, y: 0, zoom: 1 }}
         proOptions={{ hideAttribution: true }}
-        fitView
         className="bg-transparent"
         colorMode="dark"
       >
@@ -255,8 +307,46 @@ function CanvasInner() {
         </div>
       )}
 
+      {ghostScreen && (
+        <div
+          data-testid="create-ghost"
+          className="pointer-events-none absolute z-20 opacity-40"
+          style={{
+            left: ghostScreen.left,
+            top: ghostScreen.top,
+            width: ghostScreen.width,
+            height: ghostScreen.height,
+          }}
+        >
+          <SketchShape
+            kind={previewKind(activeTool, shapeKind)}
+            width={ghostScreen.width}
+            height={ghostScreen.height}
+            stroke={EX.brand}
+            strokeWidth={1.5}
+          />
+        </div>
+      )}
+
+      {nodes.length === 0 && !draft && (
+        <div
+          data-testid="empty-hint"
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+        >
+          <div className="max-w-xs text-center">
+            <p className="text-sm text-ink-dim">
+              {isCreating ? 'Click to place · drag to size' : 'Pick a tool, then click or drag to place'}
+            </p>
+            <p className="mt-1.5 flex items-center justify-center gap-1.5 text-[11px] text-ink-faint">
+              Hold <Kbd>Space</Kbd> to pan
+            </p>
+          </div>
+        </div>
+      )}
+
       <ZoomControl />
       <ConnectorPalette />
+      <ShapePalette />
       <SelectionPanel />
     </div>
   )

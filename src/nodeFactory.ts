@@ -153,6 +153,21 @@ export function createNode(
   }
 }
 
+/** Screen-space threshold that separates a click-to-place from a size-drag. */
+export const MIN_DRAG_PX = 6
+
+/** Whether a pointer gesture is a size-drag (screen space) vs a click. */
+export function isDragCreate(
+  startScreen: XYPosition,
+  currentScreen: XYPosition,
+  threshold = MIN_DRAG_PX,
+): boolean {
+  return (
+    Math.abs(currentScreen.x - startScreen.x) >= threshold ||
+    Math.abs(currentScreen.y - startScreen.y) >= threshold
+  )
+}
+
 /** Normalize a drag rectangle (supports dragging in any direction). */
 export function normalizeRect(
   a: XYPosition,

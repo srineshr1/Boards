@@ -6,7 +6,6 @@ import { ExportMenu } from './components/ExportMenu'
 import { AiPanel } from './components/AiPanel'
 import { AiReopenPill } from './components/AiReopenPill'
 import { Toolbar } from './components/Toolbar'
-import { Kbd } from './components/ui'
 import { useDiagramManager } from './store/diagramManager'
 import { useDiagramStore } from './store/diagramStore'
 import { useAiStore } from './store/aiStore'
@@ -69,14 +68,11 @@ export default function App() {
         }
       />
 
-      {/* Top-center toolbar (Excalidraw placement) */}
-      <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2">
-        <div className="pointer-events-auto">
+      {/* Top-center toolbar. Side gutters keep the diagram menu / export tappable. */}
+      <div className="pointer-events-none absolute left-12 right-24 top-3 z-30 sm:left-1/2 sm:right-auto sm:w-[min(40rem,calc(100vw-7.5rem))] sm:-translate-x-1/2">
+        <div className="pointer-events-auto no-scrollbar overflow-x-auto">
           <Toolbar />
         </div>
-        <p className="pointer-events-none mt-2 flex items-center justify-center gap-1.5 text-center text-[11px] text-ink-faint">
-          To move canvas, hold <Kbd>Space</Kbd> or use the hand tool
-        </p>
       </div>
     </div>
   )

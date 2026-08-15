@@ -40,6 +40,12 @@ export interface DiagramState {
   removeSelected: () => void
   duplicateNode: (id: string) => void
   updateEdgeData: (id: string, data: Record<string, unknown>) => void
+  /**
+   * Live-update an edge's midpoint bend offset without pushing history.
+   * Pass `null` to clear the bend (edge reverts to an auto curve).
+   * Call `commit()` once at drag start so the whole drag is one undo step.
+   */
+  setEdgeMidpoint: (id: string, offset: { x: number; y: number } | null) => void
 
   /** Push the current state onto the undo stack (call before a mutation). */
   commit: () => void
@@ -93,7 +99,13 @@ export const useDiagramStore = create<DiagramState>((set, get) => ({
 
   addNode: (node) => {
     get().commit()
-    set({ nodes: [...get().nodes, node] })
+    set({
+      nodes: [
+        ...get().nodes.map((n) => ({ ...n, selected: false })),
+        { ...node, selected: true },
+      ],
+      selectedId: node.id,
+    })
   },
 
   updateNodeData: (id, data) => {
@@ -141,10 +153,13 @@ export const useDiagramStore = create<DiagramState>((set, get) => ({
       ...node,
       id: nextId(),
       position: { x: node.position.x + 24, y: node.position.y + 24 },
-      selected: false,
+      selected: true,
       data: JSON.parse(JSON.stringify(node.data)),
     }
-    set({ nodes: [...get().nodes, copy] })
+    set({
+      nodes: [...get().nodes.map((n) => ({ ...n, selected: false })), copy],
+      selectedId: copy.id,
+    })
   },
 
   updateEdgeData: (id, data) => {
@@ -155,6 +170,19 @@ export const useDiagramStore = create<DiagramState>((set, get) => ({
       ),
     })
   },
+
+  setEdgeMidpoint: (id, offset) =>
+    set({
+      edges: get().edges.map((e) => {
+        if (e.id !== id) return e
+        const data = { ...(e.data as object) } as AppEdge['data'] & {
+          midpointOffset?: { x: number; y: number }
+        }
+        if (offset) data.midpointOffset = offset
+        else delete data.midpointOffset
+        return { ...e, data }
+      }),
+    }),
 
   commit: () =>
     set((s) => ({

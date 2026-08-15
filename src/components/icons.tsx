@@ -8,7 +8,9 @@ import {
   AlignStartHorizontal,
   Check,
   ChevronDown,
+  Circle,
   Code,
+  Diamond,
   Download,
   Eraser,
   FileText,
@@ -64,6 +66,9 @@ export const CursorIcon = make(MousePointer2)
 export const HandIcon = make(Hand)
 /** Rounded rectangle — primary shape tool. */
 export const ShapeIcon = make(Square)
+export const RectShapeIcon = make(Square)
+export const EllipseShapeIcon = make(Circle)
+export const DiamondShapeIcon = make(Diamond)
 /** Classic “T” text mark. */
 export const TextIcon = make(Type)
 /** Sticky note. */
